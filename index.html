@@ -133,7 +133,13 @@ a{color:var(--gold)}
 
  <div class="card">
   <h3 class="gold-text">Edit Your Profile</h3>
-
+  
+<div style="text-align:center;margin:20px 0;">
+  <img id="profilePreview"
+       src="https://placehold.co/120x120/25272d/d6ad55?text=Photo"
+       alt="Profile photo"
+       style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #d6ad55;">
+</div>
   <label>Username</label>
   <input id="profileUsername" maxlength="40" placeholder="Your username">
 
@@ -152,6 +158,7 @@ a{color:var(--gold)}
 
  <div class="card">
   <h3 class="gold-text">My Reputation</h3>
+  
   <h2 id="profilePoints">0 Points</h2>
  </div>
 
@@ -238,6 +245,8 @@ async function loadProfile(){
  document.getElementById("profileDisplayName").value=data.display_name||"";
  document.getElementById("profileBio").value=data.bio||"";
  document.getElementById("profileAvatar").value=data.avatar_url||"";
+ document.getElementById("profilePreview").src =
+ data.avatar_url || "https://placehold.co/120x120/25272d/d6ad55?text=Photo";
  document.getElementById("profilePoints").textContent=(data.reputation_points||0)+" Points";
 }
 
@@ -264,6 +273,8 @@ async function saveProfile(){
  }
 
  message("profileMessage","Your profile has been saved!");
+ document.getElementById("profilePreview").src =
+ avatar_url || "https://placehold.co/120x120/25272d/d6ad55?text=Photo";
 }
 
 async function loadMyQuestions(){
