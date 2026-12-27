@@ -1,1 +1,377 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOLVEME — Find Solutions. Change Lives.</title>
+<meta name="description" content="SOLVEME connects people with problems to people with solutions. Ask questions, share knowledge and earn recognition.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--gold:#d6ad55;--dark:#101114;--panel:#191b20;--muted:#a5a6ad}
+*{box-sizing:border-box}
+body{margin:0;background:var(--dark);color:#fff;font-family:Arial,sans-serif}
+header{padding:18px 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #303137;gap:12px;flex-wrap:wrap}
+.logo{font-size:27px;font-weight:900;color:var(--gold);letter-spacing:2px}
+nav{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
+button{cursor:pointer;border:0;border-radius:7px;padding:11px 16px;font-weight:bold}
+.gold{background:var(--gold);color:#171717}
+.outline{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+main{max-width:1100px;margin:auto;padding:35px 20px}
+.hero{text-align:center;padding:65px 15px 55px}
+.hero h1{font-size:clamp(35px,6vw,58px);margin:0 0 15px}
+.hero h1 span{color:var(--gold)}
+.hero p{color:var(--muted);font-size:17px;line-height:1.7}
+.search{max-width:600px;margin:25px auto;display:flex;gap:8px}
+input,textarea,select{width:100%;padding:13px;background:#25272d;border:1px solid #41434a;border-radius:7px;color:white;margin:7px 0;font-size:15px}
+textarea{min-height:100px;resize:vertical}
+.section-title{color:var(--gold);margin-top:35px}
+.categories{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0}
+.chip{background:#25272d;color:white;border:1px solid #45464b}
+.chip.active{background:var(--gold);color:#111}
+.card{background:var(--panel);padding:20px;border:1px solid #303137;border-radius:10px;margin:14px 0}
+.card h3{margin-top:0}
+.card p{color:#d0d0d0;line-height:1.6;white-space:pre-wrap}
+.meta{font-size:12px;color:var(--muted);margin:12px 0}
+.gold-text{color:var(--gold)}
+.form-box{max-width:520px;margin:25px auto}
+.hidden{display:none!important}
+.notice{padding:12px;background:#292b30;border-radius:7px;margin:12px 0;color:var(--gold)}
+footer{text-align:center;padding:35px;color:var(--muted);border-top:1px solid #303137;margin-top:50px}
+a{color:var(--gold)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+.small{font-size:12px;color:var(--muted)}
+@media(max-width:600px){header{padding:15px}.logo{font-size:22px}nav{gap:7px}nav button{padding:9px;font-size:12px}.hero{padding-top:40px}.search{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">SOLVEME.</div>
+ <nav>
+  <button class="outline" onclick="showHome()">Home</button>
+  <button class="outline" onclick="showQuestions()">Explore</button>
+  <button class="gold" onclick="showAsk()">Ask a Question</button>
+  <button class="outline" id="authButton" onclick="showAuth()">Login / Join</button>
+  <button class="outline hidden" id="logoutButton" onclick="logout()">Logout</button>
+ </nav>
+</header>
+
+<main>
+<section id="home">
+ <div class="hero">
+  <h1>Every Problem Has A <span>Solution.</span></h1>
+  <p>Ask questions. Share knowledge. Help people.<br>
+  Together, we can solve real-world problems.</p>
+  <div class="search">
+   <input id="searchInput" placeholder="What problem are you trying to solve?">
+   <button class="gold" onclick="searchQuestions()">Search</button>
+  </div>
+  <button class="gold" onclick="showAsk()">ASK YOUR QUESTION</button>
+ </div>
+
+ <h2 class="section-title">Explore Categories</h2>
+ <div class="categories" id="categories">
+  <span class="small">Loading categories...</span>
+ </div>
+
+ <h2 class="section-title">Recent Questions</h2>
+ <div id="homeQuestions">Loading questions...</div>
+ <button class="outline" onclick="showQuestions()">Explore All Questions</button>
+</section>
+
+<section id="explore" class="hidden">
+ <h2 class="section-title">Explore Problems</h2>
+ <div class="categories" id="exploreCategories"></div>
+ <div id="allQuestions">Loading...</div>
+</section>
+
+<section id="ask" class="hidden">
+ <div class="form-box">
+  <h2 class="section-title">Ask the Community</h2>
+  <p class="small">Describe your problem clearly so people can help.</p>
+  <form onsubmit="submitQuestion(event)">
+   <input id="questionTitle" placeholder="Question title" maxlength="180" required>
+   <select id="questionCategory" required>
+    <option value="">Choose a category</option>
+   </select>
+   <textarea id="questionDescription" placeholder="Explain your problem..." required></textarea>
+   <button class="gold" type="submit">Publish Question</button>
+  </form>
+  <div id="askMessage"></div>
+ </div>
+</section>
+
+<section id="auth" class="hidden">
+ <div class="form-box">
+  <h2 class="section-title" id="authTitle">Join SOLVEME</h2>
+  <p class="small">Create an account to ask questions and share solutions.</p>
+  <input id="authEmail" type="email" placeholder="Email address" required>
+  <input id="authPassword" type="password" placeholder="Password (minimum 6 characters)" required>
+  <div class="actions">
+   <button class="gold" onclick="signup()">Create Account</button>
+   <button class="outline" onclick="login()">Login</button>
+  </div>
+  <div id="authMessage" class="notice hidden"></div>
+ </div>
+</section>
+
+<section id="details" class="hidden">
+ <button class="outline" onclick="showQuestions()">← Back to questions</button>
+ <div id="questionDetails"></div>
+ <h3 class="section-title">Share Your Solution</h3>
+ <textarea id="answerText" placeholder="Write a helpful solution..."></textarea>
+ <button class="gold" onclick="submitAnswer()">Submit Solution</button>
+ <div id="answerMessage"></div>
+ <h3 class="section-title">Community Solutions</h3>
+ <div id="answersList">Loading...</div>
+</section>
+
+<section id="account" class="hidden">
+ <h2 class="section-title">Your Account</h2>
+ <div id="accountDetails"></div>
+</section>
+
+</main>
+
+<footer>
+ <div class="logo">SOLVEME.</div>
+ <p>Find Solutions. Share Knowledge. Build Opportunities.</p>
+ <p class="small">© 2026 SOLVEME. All rights reserved.</p>
+</footer>
+
+<script>
+const SUPABASE_URL = "https://qdmfvubistiidmafbwfo.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7zmoXrLOGJPoZPmX8LzdBw_Q8zx-_pX";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let selectedQuestion = null;
+let allQuestions = [];
+let allCategories = [];
+let activeCategory = null;
+
+function safe(value){
+ return String(value ?? "").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function message(id,text){
+ const el=document.getElementById(id);
+ el.textContent=text;
+ el.classList.remove("hidden");
+}
+
+function showSection(id){
+ ["home","explore","ask","auth","details","account"].forEach(s=>{
+ document.getElementById(s).classList.toggle("hidden",s!==id);
+ });
+ window.scrollTo(0,0);
+}
+
+function showHome(){showSection("home");loadQuestions()}
+function showQuestions(){showSection("explore");loadQuestions()}
+function showAsk(){
+ if(!currentUser){showAuth();return}
+ showSection("ask");
+}
+function showAuth(){showSection("auth")}
+function showAccount(){
+ if(!currentUser){showAuth();return}
+ showSection("account");
+ document.getElementById("accountDetails").textContent=currentUser.email;
+}
+
+async function updateAuth(){
+ const {data}=await db.auth.getSession();
+ currentUser=data.session?.user||null;
+ document.getElementById("authButton").textContent=currentUser?"My Account":"Login / Join";
+ document.getElementById("authButton").onclick=currentUser?showAccount:showAuth;
+ document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
+}
+
+async function signup(){
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ if(password.length<6){message("authMessage","Password must be at least 6 characters.");return}
+ const {data,error}=await db.auth.signUp({
+  email,password,
+  options:{emailRedirectTo:location.origin}
+ });
+ if(error){message("authMessage",error.message);return}
+ if(data.session){
+  currentUser=data.user;
+  await updateAuth();
+  showHome();
+  message("home","Welcome to SOLVEME!");
+ }else{
+  message("authMessage","Registration received. Check your email to confirm your account before logging in.");
+ }
+}
+
+async function login(){
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){message("authMessage",error.message);return}
+ currentUser=data.user;
+ await updateAuth();
+ showHome();
+}
+
+async function logout(){
+ await db.auth.signOut();
+ currentUser=null;
+ await updateAuth();
+ showHome();
+}
+
+async function loadCategories(){
+ const {data,error}=await db.from("categories").select("id,name,slug").order("name");
+ if(error){
+ document.getElementById("categories").textContent="Categories could not be loaded: "+error.message;
+ return;
+ }
+ allCategories=data||[];
+ const html=allCategories.map(c=>
+ `<button class="chip" onclick="filterCategory(${Number(c.id)})">${safe(c.name)}</button>`
+ ).join("");
+ document.getElementById("categories").innerHTML=html||"No categories available.";
+ document.getElementById("exploreCategories").innerHTML=
+ `<button class="chip active" onclick="filterCategory(null)">All</button>`+html;
+ document.getElementById("questionCategory").innerHTML=
+ '<option value="">Choose a category</option>'+
+ allCategories.map(c=>`<option value="${Number(c.id)}">${safe(c.name)}</option>`).join("");
+}
+
+async function loadQuestions(){
+ const {data,error}=await db.from("questions")
+ .select("id,title,description,status,category_id,user_id,created_at")
+ .order("created_at",{ascending:false}).limit(50);
+
+ if(error){
+ const msg="Unable to load questions: "+error.message;
+ document.getElementById("homeQuestions").textContent=msg;
+ document.getElementById("allQuestions").textContent=msg;
+ return;
+ }
+ allQuestions=data||[];
+ renderQuestions(allQuestions);
+}
+
+function renderQuestions(items){
+ const html=items.map(q=>{
+ const cat=allCategories.find(c=>c.id===q.category_id);
+ return `<article class="card">
+ <h3>${safe(q.title)}</h3>
+ <p>${safe(q.description)}</p>
+ <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
+ <button class="gold" onclick="openQuestion('${q.id}')">View Solutions</button>
+ </article>`;
+ }).join("")||'<div class="card">No questions yet. Be the first to ask!</div>';
+ document.getElementById("homeQuestions").innerHTML=html;
+ document.getElementById("allQuestions").innerHTML=html;
+}
+
+function filterCategory(id){
+ activeCategory=id;
+ const filtered=id===null?allQuestions:allQuestions.filter(q=>q.category_id===id);
+ renderQuestions(filtered);
+ showSection("explore");
+}
+
+function searchQuestions(){
+ const term=document.getElementById("searchInput").value.toLowerCase().trim();
+ const results=allQuestions.filter(q=>
+ (q.title+" "+q.description).toLowerCase().includes(term));
+ renderQuestions(results);
+ showSection("explore");
+}
+
+async function submitQuestion(event){
+ event.preventDefault();
+ if(!currentUser){showAuth();return}
+ const title=document.getElementById("questionTitle").value.trim();
+ const description=document.getElementById("questionDescription").value.trim();
+ const category_id=Number(document.getElementById("questionCategory").value);
+ if(!title||!description||!category_id){message("askMessage","Complete all fields.");return}
+ const {error}=await db.from("questions").insert({
+  user_id:currentUser.id,title,description,category_id,status:"open"
+ });
+ if(error){message("askMessage","Could not publish: "+error.message);return}
+ document.querySelector("#ask form").reset();
+ message("askMessage","Your question has been published!");
+ await loadQuestions();
+}
+
+async function openQuestion(id){
+ selectedQuestion=allQuestions.find(q=>q.id===id);
+ if(!selectedQuestion)return;
+ showSection("details");
+ document.getElementById("questionDetails").innerHTML=
+ `<article class="card"><h2>${safe(selectedQuestion.title)}</h2>
+ <p>${safe(selectedQuestion.description)}</p>
+ <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div></article>`;
+ document.getElementById("answersList").textContent="Loading solutions...";
+ await loadAnswers();
+}
+
+async function loadAnswers(){
+ const {data,error}=await db.from("answers")
+ .select("id,question_id,user_id,body,is_accepted,created_at")
+ .eq("question_id",selectedQuestion.id)
+ .order("created_at",{ascending:false});
+ if(error){document.getElementById("answersList").textContent="Could not load solutions: "+error.message;return}
+ document.getElementById("answersList").innerHTML=(data||[]).map(a=>
+ `<article class="card">
+ <p>${safe(a.body)}</p>
+ <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
+ <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
+ </article>`
+ ).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
+}
+
+async function submitAnswer(){
+ if(!currentUser){showAuth();return}
+ const body=document.getElementById("answerText").value.trim();
+ if(!body){message("answerMessage","Please write your solution first.");return}
+ const {error}=await db.from("answers").insert({
+  question_id:selectedQuestion.id,
+  user_id:currentUser.id,
+  body
+ });
+ if(error){message("answerMessage","Could not submit solution: "+error.message);return}
+ document.getElementById("answerText").value="";
+ message("answerMessage","Your solution has been submitted!");
+ await loadAnswers();
+}
+
+async function vote(answer_id){
+ if(!currentUser){showAuth();return}
+ const {error}=await db.from("votes").insert({
+  answer_id,user_id:currentUser.id
+ });
+ if(error){
+  alert(error.code==="23505"?"You may have already voted.":error.message);
+ }else{
+  alert("Thank you for voting!");
+ }
+}
+
+db.auth.onAuthStateChange((_event,session)=>{
+ currentUser=session?.user||null;
+ updateAuth();
+});
+
+async function start(){
+ await updateAuth();
+ await loadCategories();
+ await loadQuestions();
+}
+start();
+</script>
+</body>
+</html>
+
