@@ -209,11 +209,106 @@ function showAsk(){
  showSection("ask");
 }
 function showAuth(){showSection("auth")}
-function showAccount(){
+
+async function showAccount(){
  if(!currentUser){showAuth();return}
  showSection("account");
- document.getElementById("accountDetails").textContent=currentUser.email;
+ await loadProfile();
+ await loadMyQuestions();
+ await loadMyAnswers();
 }
+
+async function loadProfile(){
+ const {data,error}=await db.from("profiles")
+ .select("username,display_name,bio,avatar_url,reputation_points")
+ .eq("id",currentUser.id)
+ .maybeSingle();
+
+ if(error){
+  message("profileMessage","Could not load profile: "+error.message);
+  return;
+ }
+ if(!data){
+  message("profileMessage","Profile not found.");
+  return;
+ }
+
+ document.getElementById("accountDetails").textContent=currentUser.email;
+ document.getElementById("profileUsername").value=data.username||"";
+ document.getElementById("profileDisplayName").value=data.display_name||"";
+ document.getElementById("profileBio").value=data.bio||"";
+ document.getElementById("profileAvatar").value=data.avatar_url||"";
+ document.getElementById("profilePoints").textContent=(data.reputation_points||0)+" Points";
+}
+
+async function saveProfile(){
+ if(!currentUser)return;
+
+ const username=document.getElementById("profileUsername").value.trim();
+ const display_name=document.getElementById("profileDisplayName").value.trim();
+ const bio=document.getElementById("profileBio").value.trim();
+ const avatar_url=document.getElementById("profileAvatar").value.trim();
+
+ if(!username||!display_name){
+  message("profileMessage","Username and Display Name are required.");
+  return;
+ }
+
+ const {error}=await db.from("profiles")
+ .update({username,display_name,bio,avatar_url})
+ .eq("id",currentUser.id);
+
+ if(error){
+  message("profileMessage","Could not save profile: "+error.message);
+  return;
+ }
+
+ message("profileMessage","Your profile has been saved!");
+}
+
+async function loadMyQuestions(){
+ const {data,error}=await db.from("questions")
+ .select("id,title,description,status,created_at")
+ .eq("user_id",currentUser.id)
+ .order("created_at",{ascending:false});
+
+ const el=document.getElementById("myQuestions");
+
+ if(error){
+  el.textContent="Could not load your questions: "+error.message;
+  return;
+ }
+
+ el.innerHTML=(data||[]).map(q=>`
+  <article class="card">
+   <h3>${safe(q.title)}</h3>
+   <p>${safe(q.description)}</p>
+   <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div>
+  </article>
+ `).join("")||'<div class="card">You have not asked any questions yet.</div>';
+}
+
+async function loadMyAnswers(){
+ const {data,error}=await db.from("answers")
+ .select("body,is_accepted,created_at")
+ .eq("user_id",currentUser.id)
+ .order("created_at",{ascending:false});
+
+ const el=document.getElementById("myAnswers");
+
+ if(error){
+  el.textContent="Could not load your answers: "+error.message;
+  return;
+ }
+
+ el.innerHTML=(data||[]).map(a=>`
+  <article class="card">
+   <p>${safe(a.body)}</p>
+   <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>
+  </article>
+ `).join("")||'<div class="card">You have not shared any solutions yet.</div>';
+}
+
 
 async function updateAuth(){
  const {data}=await db.auth.getSession();
