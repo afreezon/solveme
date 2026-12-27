@@ -126,11 +126,42 @@ a{color:var(--gold)}
  <h3 class="section-title">Community Solutions</h3>
  <div id="answersList">Loading...</div>
 </section>
-
 <section id="account" class="hidden">
- <h2 class="section-title">Your Account</h2>
+ <h2 class="section-title">My SOLVEME Profile</h2>
+
  <div id="accountDetails"></div>
+
+ <div class="card">
+  <h3 class="gold-text">Edit Your Profile</h3>
+
+  <label>Username</label>
+  <input id="profileUsername" maxlength="40" placeholder="Your username">
+
+  <label>Display Name</label>
+  <input id="profileDisplayName" maxlength="80" placeholder="Your display name">
+
+  <label>About Me</label>
+  <textarea id="profileBio" maxlength="500" placeholder="Tell the community about yourself..."></textarea>
+
+  <label>Profile Photo URL (optional)</label>
+  <input id="profileAvatar" type="url" placeholder="https://example.com/photo.jpg">
+
+  <button class="gold" onclick="saveProfile()">Save Profile</button>
+  <div id="profileMessage"></div>
+ </div>
+
+ <div class="card">
+  <h3 class="gold-text">My Reputation</h3>
+  <h2 id="profilePoints">0 Points</h2>
+ </div>
+
+ <h2 class="section-title">My Questions</h2>
+ <div id="myQuestions">Loading...</div>
+
+ <h2 class="section-title">My Answers</h2>
+ <div id="myAnswers">Loading...</div>
 </section>
+
 
 </main>
 
