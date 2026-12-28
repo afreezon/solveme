@@ -50,6 +50,7 @@ a{color:var(--gold)}
  <nav>
   <button class="outline" onclick="showHome()">Home</button>
   <button class="outline" onclick="showQuestions()">Explore</button>
+  <button class="outline" onclick="showLeaderboard()">Leaderboard</button>
   <button class="gold" onclick="showAsk()">Ask a Question</button>
   <button class="outline" id="authButton" onclick="showAuth()">Login / Join</button>
   <button class="outline hidden" id="logoutButton" onclick="logout()">Logout</button>
@@ -83,6 +84,13 @@ a{color:var(--gold)}
  <h2 class="section-title">Explore Problems</h2>
  <div class="categories" id="exploreCategories"></div>
  <div id="allQuestions">Loading...</div>
+</section>
+ <section id="leaderboard" class="hidden">
+ <h2 class="section-title">SOLVEME Leaderboard</h2>
+ <p class="small">Celebrating our most helpful community members.</p>
+ <div id="leaderboardList">
+  Loading leaderboard...
+ </div>
 </section>
 
 <section id="ask" class="hidden">
@@ -202,14 +210,55 @@ function message(id,text){
 }
 
 function showSection(id){
- ["home","explore","ask","auth","details","account"].forEach(s=>{
+ ["home","explore","leaderboard","ask","auth","details","account"].forEach(s=>{
  document.getElementById(s).classList.toggle("hidden",s!==id);
  });
  window.scrollTo(0,0);
 }
 
+
 function showHome(){showSection("home");loadQuestions()}
 function showQuestions(){showSection("explore");loadQuestions()}
+ async function showLeaderboard(){
+ showSection("leaderboard");
+ await loadLeaderboard();
+}
+
+async function loadLeaderboard(){
+ const el=document.getElementById("leaderboardList");
+ el.textContent="Loading leaderboard...";
+
+ const {data,error}=await db
+  .from("profiles")
+  .select("username,display_name,reputation_points")
+  .order("reputation_points",{ascending:false})
+  .limit(50);
+
+ if(error){
+  el.textContent="Could not load leaderboard: "+error.message;
+  return;
+ }
+
+ if(!data||data.length===0){
+  el.innerHTML='<div class="card">No members on the leaderboard yet.</div>';
+  return;
+ }
+
+ el.innerHTML=data.map((member,index)=>`
+  <article class="card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+    <div>
+     <h3 class="gold-text">#${index+1} ${safe(member.display_name||member.username||"SOLVEME Member")}</h3>
+     <div class="meta">@${safe(member.username||"member")}</div>
+    </div>
+    <div style="text-align:right;white-space:nowrap;">
+     <strong class="gold-text">${Number(member.reputation_points)||0}</strong>
+     <div class="small">Points</div>
+    </div>
+   </div>
+  </article>
+ `).join("");
+}
 function showAsk(){
  if(!currentUser){showAuth();return}
  showSection("ask");
