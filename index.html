@@ -1,3 +1,5 @@
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,7 +42,15 @@ footer{text-align:center;padding:35px;color:var(--muted);border-top:1px solid #3
 a{color:var(--gold)}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
 .small{font-size:12px;color:var(--muted)}
-@media(max-width:600px){header{padding:15px}.logo{font-size:22px}nav{gap:7px}nav button{padding:9px;font-size:12px}.hero{padding-top:40px}.search{flex-direction:column}}
+.badge{display:inline-block;padding:6px 10px;border-radius:20px;background:#292b30;font-size:12px;font-weight:bold;margin:5px 0}
+@media(max-width:600px){
+header{padding:15px}
+.logo{font-size:22px}
+nav{gap:7px}
+nav button{padding:9px;font-size:12px}
+.hero{padding-top:40px}
+.search{flex-direction:column}
+}
 </style>
 </head>
 <body>
@@ -58,6 +68,7 @@ a{color:var(--gold)}
 </header>
 
 <main>
+
 <section id="home">
  <div class="hero">
   <h1>Every Problem Has A <span>Solution.</span></h1>
@@ -85,12 +96,11 @@ a{color:var(--gold)}
  <div class="categories" id="exploreCategories"></div>
  <div id="allQuestions">Loading...</div>
 </section>
- <section id="leaderboard" class="hidden">
+
+<section id="leaderboard" class="hidden">
  <h2 class="section-title">SOLVEME Leaderboard</h2>
  <p class="small">Celebrating our most helpful community members.</p>
- <div id="leaderboardList">
-  Loading leaderboard...
- </div>
+ <div id="leaderboardList">Loading leaderboard...</div>
 </section>
 
 <section id="ask" class="hidden">
@@ -133,20 +143,20 @@ a{color:var(--gold)}
  <h3 class="section-title">Community Solutions</h3>
  <div id="answersList">Loading...</div>
 </section>
+
 <section id="account" class="hidden">
  <h2 class="section-title">My SOLVEME Profile</h2>
-
  <div id="accountDetails"></div>
 
  <div class="card">
   <h3 class="gold-text">Edit Your Profile</h3>
-  
-<div style="text-align:center;margin:20px 0;">
-  <img id="profilePreview"
-       src="https://placehold.co/120x120/25272d/d6ad55?text=Photo"
-       alt="Profile photo"
-       style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #d6ad55;">
-</div>
+  <div style="text-align:center;margin:20px 0;">
+   <img id="profilePreview"
+    src="https://placehold.co/120x120/25272d/d6ad55?text=Photo"
+    alt="Profile photo"
+    style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #d6ad55;">
+  </div>
+
   <label>Username</label>
   <input id="profileUsername" maxlength="40" placeholder="Your username">
 
@@ -165,8 +175,8 @@ a{color:var(--gold)}
 
  <div class="card">
   <h3 class="gold-text">My Reputation</h3>
-  
   <h2 id="profilePoints">0 Points</h2>
+  <div id="profileBadge"></div>
  </div>
 
  <h2 class="section-title">My Questions</h2>
@@ -175,7 +185,6 @@ a{color:var(--gold)}
  <h2 class="section-title">My Answers</h2>
  <div id="myAnswers">Loading...</div>
 </section>
-
 
 </main>
 
@@ -199,8 +208,30 @@ let activeCategory = null;
 
 function safe(value){
  return String(value ?? "").replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
  })[c]);
+}
+
+function getReputationBadge(points){
+ const score=Number(points)||0;
+
+ if(score>=250){
+  return '<span class="badge" style="color:#d6ad55;border:1px solid #d6ad55">🥇 Gold Member</span>';
+ }
+
+ if(score>=100){
+  return '<span class="badge" style="color:#c0c0c0;border:1px solid #c0c0c0">🥈 Silver Member</span>';
+ }
+
+ if(score>=50){
+  return '<span class="badge" style="color:#cd7f32;border:1px solid #cd7f32">🥉 Bronze Member</span>';
+ }
+
+ return '<span class="badge">New Member</span>';
 }
 
 function message(id,text){
@@ -211,15 +242,22 @@ function message(id,text){
 
 function showSection(id){
  ["home","explore","leaderboard","ask","auth","details","account"].forEach(s=>{
- document.getElementById(s).classList.toggle("hidden",s!==id);
+  document.getElementById(s).classList.toggle("hidden",s!==id);
  });
  window.scrollTo(0,0);
 }
 
+function showHome(){
+ showSection("home");
+ loadQuestions();
+}
 
-function showHome(){showSection("home");loadQuestions()}
-function showQuestions(){showSection("explore");loadQuestions()}
- async function showLeaderboard(){
+function showQuestions(){
+ showSection("explore");
+ loadQuestions();
+}
+
+async function showLeaderboard(){
  showSection("leaderboard");
  await loadLeaderboard();
 }
@@ -245,33 +283,39 @@ async function loadLeaderboard(){
  }
 
  el.innerHTML=data.map((member,index)=>{
- const medal=index===0?"🥇":index===1?"🥈":index===2?"🥉":"🏅";
- const rankColor=index===0?"#d6ad55":index===1?"#c0c0c0":index===2?"#cd7f32":"#ffffff";
+  const medal=index===0?"🥇":index===1?"🥈":index===2?"🥉":"🏅";
+  const rankColor=index===0?"#d6ad55":index===1?"#c0c0c0":index===2?"#cd7f32":"#ffffff";
+  const points=Number(member.reputation_points)||0;
 
- return `
-  <article class="card" style="border-left:4px solid ${rankColor}">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-    <div>
-     <h3 style="color:${rankColor}">
-      ${medal} #${index+1} ${safe(member.display_name||member.username||"SOLVEME Member")}
-     </h3>
-     <div class="meta">@${safe(member.username||"member")}</div>
-     ${index===0?'<div class="small gold-text">TOP SOLVEME MEMBER</div>':""}
+  return `
+   <article class="card" style="border-left:4px solid ${rankColor}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+     <div>
+      <h3 style="color:${rankColor}">
+       ${medal} #${index+1} ${safe(member.display_name||member.username||"SOLVEME Member")}
+      </h3>
+      <div class="meta">@${safe(member.username||"member")}</div>
+      ${getReputationBadge(points)}
+      ${index===0?'<div class="small gold-text">TOP SOLVEME MEMBER</div>':""}
+     </div>
+     <div style="text-align:right;white-space:nowrap;">
+      <strong class="gold-text">${points}</strong>
+      <div class="small">Points</div>
+     </div>
     </div>
-    <div style="text-align:right;white-space:nowrap;">
-     <strong class="gold-text">${Number(member.reputation_points)||0}</strong>
-     <div class="small">Points</div>
-    </div>
-   </div>
-  </article>
- `;
-}).join("");
+   </article>
+  `;
+ }).join("");
 }
+
 function showAsk(){
  if(!currentUser){showAuth();return}
  showSection("ask");
 }
-function showAuth(){showSection("auth")}
+
+function showAuth(){
+ showSection("auth");
+}
 
 async function showAccount(){
  if(!currentUser){showAuth();return}
@@ -291,6 +335,7 @@ async function loadProfile(){
   message("profileMessage","Could not load profile: "+error.message);
   return;
  }
+
  if(!data){
   message("profileMessage","Profile not found.");
   return;
@@ -301,9 +346,13 @@ async function loadProfile(){
  document.getElementById("profileDisplayName").value=data.display_name||"";
  document.getElementById("profileBio").value=data.bio||"";
  document.getElementById("profileAvatar").value=data.avatar_url||"";
- document.getElementById("profilePreview").src =
- data.avatar_url || "https://placehold.co/120x120/25272d/d6ad55?text=Photo";
- document.getElementById("profilePoints").textContent=(data.reputation_points||0)+" Points";
+
+ document.getElementById("profilePreview").src=
+  data.avatar_url||"https://placehold.co/120x120/25272d/d6ad55?text=Photo";
+
+ const points=Number(data.reputation_points)||0;
+ document.getElementById("profilePoints").textContent=points+" Points";
+ document.getElementById("profileBadge").innerHTML=getReputationBadge(points);
 }
 
 async function saveProfile(){
@@ -329,8 +378,9 @@ async function saveProfile(){
  }
 
  message("profileMessage","Your profile has been saved!");
- document.getElementById("profilePreview").src =
- avatar_url || "https://placehold.co/120x120/25272d/d6ad55?text=Photo";
+
+ document.getElementById("profilePreview").src=
+  avatar_url||"https://placehold.co/120x120/25272d/d6ad55?text=Photo";
 }
 
 async function loadMyQuestions(){
@@ -376,10 +426,10 @@ async function loadMyAnswers(){
  `).join("")||'<div class="card">You have not shared any solutions yet.</div>';
 }
 
-
 async function updateAuth(){
  const {data}=await db.auth.getSession();
  currentUser=data.session?.user||null;
+
  document.getElementById("authButton").textContent=currentUser?"My Account":"Login / Join";
  document.getElementById("authButton").onclick=currentUser?showAccount:showAuth;
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
@@ -388,17 +438,27 @@ async function updateAuth(){
 async function signup(){
  const email=document.getElementById("authEmail").value.trim();
  const password=document.getElementById("authPassword").value;
- if(password.length<6){message("authMessage","Password must be at least 6 characters.");return}
+
+ if(password.length<6){
+  message("authMessage","Password must be at least 6 characters.");
+  return;
+ }
+
  const {data,error}=await db.auth.signUp({
   email,password,
   options:{emailRedirectTo:location.origin}
  });
- if(error){message("authMessage",error.message);return}
+
+ if(error){
+  message("authMessage",error.message);
+  return;
+ }
+
  if(data.session){
   currentUser=data.user;
   await updateAuth();
   showHome();
-  message("home","Welcome to SOLVEME!");
+  alert("Welcome to SOLVEME!");
  }else{
   message("authMessage","Registration received. Check your email to confirm your account before logging in.");
  }
@@ -407,8 +467,14 @@ async function signup(){
 async function login(){
  const email=document.getElementById("authEmail").value.trim();
  const password=document.getElementById("authPassword").value;
+
  const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){message("authMessage",error.message);return}
+
+ if(error){
+  message("authMessage",error.message);
+  return;
+ }
+
  currentUser=data.user;
  await updateAuth();
  showHome();
@@ -422,48 +488,61 @@ async function logout(){
 }
 
 async function loadCategories(){
- const {data,error}=await db.from("categories").select("id,name,slug").order("name");
+ const {data,error}=await db.from("categories")
+ .select("id,name,slug")
+ .order("name");
+
  if(error){
- document.getElementById("categories").textContent="Categories could not be loaded: "+error.message;
- return;
+  document.getElementById("categories").textContent=
+   "Categories could not be loaded: "+error.message;
+  return;
  }
+
  allCategories=data||[];
+
  const html=allCategories.map(c=>
- `<button class="chip" onclick="filterCategory(${Number(c.id)})">${safe(c.name)}</button>`
+  `<button class="chip" onclick="filterCategory(${Number(c.id)})">${safe(c.name)}</button>`
  ).join("");
+
  document.getElementById("categories").innerHTML=html||"No categories available.";
+
  document.getElementById("exploreCategories").innerHTML=
- `<button class="chip active" onclick="filterCategory(null)">All</button>`+html;
+  `<button class="chip active" onclick="filterCategory(null)">All</button>`+html;
+
  document.getElementById("questionCategory").innerHTML=
- '<option value="">Choose a category</option>'+
- allCategories.map(c=>`<option value="${Number(c.id)}">${safe(c.name)}</option>`).join("");
+  '<option value="">Choose a category</option>'+
+  allCategories.map(c=>`<option value="${Number(c.id)}">${safe(c.name)}</option>`).join("");
 }
 
 async function loadQuestions(){
  const {data,error}=await db.from("questions")
  .select("id,title,description,status,category_id,user_id,created_at")
- .order("created_at",{ascending:false}).limit(50);
+ .order("created_at",{ascending:false})
+ .limit(50);
 
  if(error){
- const msg="Unable to load questions: "+error.message;
- document.getElementById("homeQuestions").textContent=msg;
- document.getElementById("allQuestions").textContent=msg;
- return;
+  const msg="Unable to load questions: "+error.message;
+  document.getElementById("homeQuestions").textContent=msg;
+  document.getElementById("allQuestions").textContent=msg;
+  return;
  }
+
  allQuestions=data||[];
  renderQuestions(allQuestions);
 }
 
 function renderQuestions(items){
  const html=items.map(q=>{
- const cat=allCategories.find(c=>c.id===q.category_id);
- return `<article class="card">
- <h3>${safe(q.title)}</h3>
- <p>${safe(q.description)}</p>
- <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
- <button class="gold" onclick="openQuestion('${q.id}')">View Solutions</button>
- </article>`;
+  const cat=allCategories.find(c=>c.id===q.category_id);
+
+  return `<article class="card">
+   <h3>${safe(q.title)}</h3>
+   <p>${safe(q.description)}</p>
+   <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
+   <button class="gold" onclick="openQuestion('${q.id}')">View Solutions</button>
+  </article>`;
  }).join("")||'<div class="card">No questions yet. Be the first to ask!</div>';
+
  document.getElementById("homeQuestions").innerHTML=html;
  document.getElementById("allQuestions").innerHTML=html;
 }
@@ -477,23 +556,42 @@ function filterCategory(id){
 
 function searchQuestions(){
  const term=document.getElementById("searchInput").value.toLowerCase().trim();
+
  const results=allQuestions.filter(q=>
- (q.title+" "+q.description).toLowerCase().includes(term));
+  (q.title+" "+q.description).toLowerCase().includes(term)
+ );
+
  renderQuestions(results);
  showSection("explore");
 }
 
 async function submitQuestion(event){
  event.preventDefault();
+
  if(!currentUser){showAuth();return}
+
  const title=document.getElementById("questionTitle").value.trim();
  const description=document.getElementById("questionDescription").value.trim();
  const category_id=Number(document.getElementById("questionCategory").value);
- if(!title||!description||!category_id){message("askMessage","Complete all fields.");return}
+
+ if(!title||!description||!category_id){
+  message("askMessage","Complete all fields.");
+  return;
+ }
+
  const {error}=await db.from("questions").insert({
-  user_id:currentUser.id,title,description,category_id,status:"open"
+  user_id:currentUser.id,
+  title,
+  description,
+  category_id,
+  status:"open"
  });
- if(error){message("askMessage","Could not publish: "+error.message);return}
+
+ if(error){
+  message("askMessage","Could not publish: "+error.message);
+  return;
+ }
+
  document.querySelector("#ask form").reset();
  message("askMessage","Your question has been published!");
  await loadQuestions();
@@ -501,12 +599,18 @@ async function submitQuestion(event){
 
 async function openQuestion(id){
  selectedQuestion=allQuestions.find(q=>q.id===id);
+
  if(!selectedQuestion)return;
+
  showSection("details");
+
  document.getElementById("questionDetails").innerHTML=
- `<article class="card"><h2>${safe(selectedQuestion.title)}</h2>
- <p>${safe(selectedQuestion.description)}</p>
- <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div></article>`;
+  `<article class="card">
+   <h2>${safe(selectedQuestion.title)}</h2>
+   <p>${safe(selectedQuestion.description)}</p>
+   <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div>
+  </article>`;
+
  document.getElementById("answersList").textContent="Loading solutions...";
  await loadAnswers();
 }
@@ -518,19 +622,20 @@ async function loadAnswers(){
  .order("created_at",{ascending:false});
 
  if(error){
-  document.getElementById("answersList").textContent="Could not load solutions: "+error.message;
+  document.getElementById("answersList").textContent=
+   "Could not load solutions: "+error.message;
   return;
  }
 
  document.getElementById("answersList").innerHTML=(data||[]).map(a=>
- `<article class="card">
- <p>${safe(a.body)}</p>
- <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
- <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
- ${currentUser && currentUser.id===selectedQuestion.user_id && a.user_id!==currentUser.id && !a.is_accepted
- ? `<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`
- : ""}
- </article>`
+  `<article class="card">
+   <p>${safe(a.body)}</p>
+   <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
+   <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
+   ${currentUser && currentUser.id===selectedQuestion.user_id && a.user_id!==currentUser.id && !a.is_accepted
+    ? `<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`
+    : ""}
+  </article>`
  ).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
 }
 
@@ -559,14 +664,30 @@ async function acceptAnswer(answerId){
 
 async function submitAnswer(){
  if(!currentUser){showAuth();return}
+
+ if(!selectedQuestion){
+  message("answerMessage","Please open a question first.");
+  return;
+ }
+
  const body=document.getElementById("answerText").value.trim();
- if(!body){message("answerMessage","Please write your solution first.");return}
+
+ if(!body){
+  message("answerMessage","Please write your solution first.");
+  return;
+ }
+
  const {error}=await db.from("answers").insert({
   question_id:selectedQuestion.id,
   user_id:currentUser.id,
   body
  });
- if(error){message("answerMessage","Could not submit solution: "+error.message);return}
+
+ if(error){
+  message("answerMessage","Could not submit solution: "+error.message);
+  return;
+ }
+
  document.getElementById("answerText").value="";
  message("answerMessage","Your solution has been submitted!");
  await loadAnswers();
@@ -574,9 +695,12 @@ async function submitAnswer(){
 
 async function vote(answer_id){
  if(!currentUser){showAuth();return}
+
  const {error}=await db.from("votes").insert({
-  answer_id,user_id:currentUser.id
+  answer_id,
+  user_id:currentUser.id
  });
+
  if(error){
   alert(error.code==="23505"?"You may have already voted.":error.message);
  }else{
@@ -594,6 +718,7 @@ async function start(){
  await loadCategories();
  await loadQuestions();
 }
+
 start();
 </script>
 </body>
