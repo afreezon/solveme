@@ -244,12 +244,19 @@ async function loadLeaderboard(){
   return;
  }
 
- el.innerHTML=data.map((member,index)=>`
-  <article class="card">
+ el.innerHTML=data.map((member,index)=>{
+ const medal=index===0?"🥇":index===1?"🥈":index===2?"🥉":"🏅";
+ const rankColor=index===0?"#d6ad55":index===1?"#c0c0c0":index===2?"#cd7f32":"#ffffff";
+
+ return `
+  <article class="card" style="border-left:4px solid ${rankColor}">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
     <div>
-     <h3 class="gold-text">#${index+1} ${safe(member.display_name||member.username||"SOLVEME Member")}</h3>
+     <h3 style="color:${rankColor}">
+      ${medal} #${index+1} ${safe(member.display_name||member.username||"SOLVEME Member")}
+     </h3>
      <div class="meta">@${safe(member.username||"member")}</div>
+     ${index===0?'<div class="small gold-text">TOP SOLVEME MEMBER</div>':""}
     </div>
     <div style="text-align:right;white-space:nowrap;">
      <strong class="gold-text">${Number(member.reputation_points)||0}</strong>
@@ -257,7 +264,8 @@ async function loadLeaderboard(){
     </div>
    </div>
   </article>
- `).join("");
+ `;
+}).join("");
 }
 function showAsk(){
  if(!currentUser){showAuth();return}
