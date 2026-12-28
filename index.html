@@ -15,6 +15,7 @@ header{padding:18px 6%;display:flex;align-items:center;justify-content:space-bet
 .logo{font-size:27px;font-weight:900;color:var(--gold);letter-spacing:2px}
 nav{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
 button{cursor:pointer;border:0;border-radius:7px;padding:11px 16px;font-weight:bold}
+button:disabled{opacity:.6;cursor:wait}
 .gold{background:var(--gold);color:#171717}
 .outline{background:transparent;border:1px solid var(--gold);color:var(--gold)}
 main{max-width:1100px;margin:auto;padding:35px 20px}
@@ -105,7 +106,6 @@ nav button{padding:9px;font-size:12px}
  <div id="leaderboardList">Loading leaderboard...</div>
 </section>
 
-<!-- PUBLIC MEMBER PROFILE -->
 <section id="publicProfile" class="hidden">
  <button class="outline" onclick="showLeaderboard()">← Back to Leaderboard</button>
 
@@ -120,6 +120,12 @@ nav button{padding:9px;font-size:12px}
 
   <h2 id="publicPoints">0 Points</h2>
   <div id="publicBadge"></div>
+
+  <div id="publicFollowArea" style="margin-top:20px">
+   <button class="gold" id="followButton" onclick="toggleFollow()">Follow Member</button>
+   <div id="followCounts" class="small" style="margin-top:12px">Loading follower information...</div>
+   <div id="followMessage" class="small" style="margin-top:8px"></div>
+  </div>
  </div>
 
  <h2 class="section-title">Questions Posted</h2>
@@ -231,6 +237,8 @@ let selectedQuestion = null;
 let allQuestions = [];
 let allCategories = [];
 let activeCategory = null;
+let viewedMemberId = null;
+let isFollowingMember = false;
 
 function safe(value){
  return String(value ?? "").replace(/[&<>"']/g,c=>({
@@ -244,19 +252,9 @@ function safe(value){
 
 function getReputationBadge(points){
  const score=Number(points)||0;
-
- if(score>=250){
-  return '<span class="badge" style="color:#d6ad55;border:1px solid #d6ad55">🥇 Gold Member</span>';
- }
-
- if(score>=100){
-  return '<span class="badge" style="color:#c0c0c0;border:1px solid #c0c0c0">🥈 Silver Member</span>';
- }
-
- if(score>=50){
-  return '<span class="badge" style="color:#cd7f32;border:1px solid #cd7f32">🥉 Bronze Member</span>';
- }
-
+ if(score>=250)return '<span class="badge" style="color:#d6ad55;border:1px solid #d6ad55">🥇 Gold Member</span>';
+ if(score>=100)return '<span class="badge" style="color:#c0c0c0;border:1px solid #c0c0c0">🥈 Silver Member</span>';
+ if(score>=50)return '<span class="badge" style="color:#cd7f32;border:1px solid #cd7f32">🥉 Bronze Member</span>';
  return '<span class="badge">New Member</span>';
 }
 
@@ -292,8 +290,7 @@ async function loadLeaderboard(){
  const el=document.getElementById("leaderboardList");
  el.textContent="Loading leaderboard...";
 
- const {data,error}=await db
-  .from("profiles")
+ const {data,error}=await db.from("profiles")
   .select("id,username,display_name,reputation_points")
   .order("reputation_points",{ascending:false})
   .limit(50);
@@ -319,7 +316,7 @@ async function loadLeaderboard(){
      <div>
       <h3 style="color:${rankColor}">
        ${medal} #${index+1}
-       <button class="member-name" onclick="openMemberProfile('${member.id}')">
+       <button type="button" class="member-name" data-member-id="${safe(member.id)}">
         ${safe(member.display_name||member.username||"SOLVEME Member")}
        </button>
       </h3>
@@ -335,11 +332,19 @@ async function loadLeaderboard(){
    </article>
   `;
  }).join("");
+
+ el.querySelectorAll(".member-name").forEach(button=>{
+  button.addEventListener("click",()=>{
+   const id=button.dataset.memberId;
+   if(id)openMemberProfile(id);
+  });
+ });
 }
 
 /* PUBLIC MEMBER PROFILE */
 
 async function openMemberProfile(memberId){
+ viewedMemberId=memberId;
  showSection("publicProfile");
 
  document.getElementById("publicDisplayName").textContent="Loading profile...";
@@ -349,9 +354,15 @@ async function openMemberProfile(memberId){
  document.getElementById("publicBadge").innerHTML="";
  document.getElementById("publicQuestions").textContent="Loading questions...";
  document.getElementById("publicAnswers").textContent="Loading solutions...";
+ document.getElementById("followCounts").textContent="Loading follower information...";
+ document.getElementById("followMessage").textContent="";
 
- const {data:member,error}=await db
-  .from("profiles")
+ const button=document.getElementById("followButton");
+ button.disabled=false;
+ button.classList.remove("hidden");
+ button.textContent="Follow Member";
+
+ const {data:member,error}=await db.from("profiles")
   .select("id,username,display_name,bio,avatar_url,reputation_points")
   .eq("id",memberId)
   .maybeSingle();
@@ -385,15 +396,17 @@ async function openMemberProfile(memberId){
  document.getElementById("publicPoints").textContent=points+" Points";
  document.getElementById("publicBadge").innerHTML=getReputationBadge(points);
 
- await loadPublicQuestions(memberId);
- await loadPublicAnswers(memberId);
+ await Promise.all([
+  loadPublicQuestions(memberId),
+  loadPublicAnswers(memberId),
+  loadFollowInfo(memberId)
+ ]);
 }
 
 async function loadPublicQuestions(memberId){
  const el=document.getElementById("publicQuestions");
 
- const {data,error}=await db
-  .from("questions")
+ const {data,error}=await db.from("questions")
   .select("id,title,description,status,created_at")
   .eq("user_id",memberId)
   .order("created_at",{ascending:false});
@@ -415,8 +428,7 @@ async function loadPublicQuestions(memberId){
 async function loadPublicAnswers(memberId){
  const el=document.getElementById("publicAnswers");
 
- const {data,error}=await db
-  .from("answers")
+ const {data,error}=await db.from("answers")
   .select("body,is_accepted,created_at")
   .eq("user_id",memberId)
   .order("created_at",{ascending:false});
@@ -438,6 +450,117 @@ async function loadPublicAnswers(memberId){
  `).join("")||'<div class="card">This member has not shared any solutions yet.</div>';
 }
 
+/* FOLLOW MEMBER SYSTEM */
+
+async function loadFollowInfo(memberId){
+ viewedMemberId=memberId;
+
+ const countsEl=document.getElementById("followCounts");
+ const button=document.getElementById("followButton");
+ const messageEl=document.getElementById("followMessage");
+
+ countsEl.textContent="Loading follower information...";
+ messageEl.textContent="";
+
+ const [followersResult,followingResult]=await Promise.all([
+  db.from("member_follows")
+   .select("id",{count:"exact",head:true})
+   .eq("following_id",memberId),
+
+  db.from("member_follows")
+   .select("id",{count:"exact",head:true})
+   .eq("follower_id",memberId)
+ ]);
+
+ if(followersResult.error||followingResult.error){
+  countsEl.textContent="Could not load follower information: "+
+   (followersResult.error||followingResult.error).message;
+  return;
+ }
+
+ countsEl.textContent=
+  (followersResult.count||0)+" Followers · "+
+  (followingResult.count||0)+" Following";
+
+ if(!currentUser){
+  isFollowingMember=false;
+  button.textContent="Login to Follow";
+  button.className="gold";
+  button.classList.remove("hidden");
+  return;
+ }
+
+ if(currentUser.id===memberId){
+  isFollowingMember=false;
+  button.classList.add("hidden");
+  return;
+ }
+
+ button.classList.remove("hidden");
+
+ const {data,error}=await db.from("member_follows")
+  .select("id")
+  .eq("follower_id",currentUser.id)
+  .eq("following_id",memberId)
+  .maybeSingle();
+
+ if(error){
+  messageEl.textContent="Could not check follow status: "+error.message;
+  return;
+ }
+
+ isFollowingMember=!!data;
+ button.textContent=isFollowingMember?"Unfollow Member":"Follow Member";
+ button.className=isFollowingMember?"outline":"gold";
+}
+
+async function toggleFollow(){
+ if(!currentUser){
+  showAuth();
+  return;
+ }
+
+ if(!viewedMemberId||viewedMemberId===currentUser.id){
+  return;
+ }
+
+ const button=document.getElementById("followButton");
+ const messageEl=document.getElementById("followMessage");
+
+ button.disabled=true;
+ messageEl.textContent="Please wait...";
+
+ let result;
+
+ if(isFollowingMember){
+  result=await db.from("member_follows")
+   .delete()
+   .eq("follower_id",currentUser.id)
+   .eq("following_id",viewedMemberId);
+ }else{
+  result=await db.from("member_follows")
+   .insert({
+    follower_id:currentUser.id,
+    following_id:viewedMemberId
+   });
+ }
+
+ button.disabled=false;
+
+ if(result.error){
+  messageEl.textContent="Could not update follow status: "+result.error.message;
+  return;
+ }
+
+ isFollowingMember=!isFollowingMember;
+
+ messageEl.textContent=isFollowingMember
+  ?"You are now following this member!"
+  :"You have unfollowed this member.";
+
+ await loadFollowInfo(viewedMemberId);
+}
+
 function showAsk(){
  if(!currentUser){showAuth();return}
  showSection("ask");
@@ -457,9 +580,9 @@ async function showAccount(){
 
 async function loadProfile(){
  const {data,error}=await db.from("profiles")
- .select("username,display_name,bio,avatar_url,reputation_points")
- .eq("id",currentUser.id)
- .maybeSingle();
+  .select("username,display_name,bio,avatar_url,reputation_points")
+  .eq("id",currentUser.id)
+  .maybeSingle();
 
  if(error){
   message("profileMessage","Could not load profile: "+error.message);
@@ -499,8 +622,8 @@ async function saveProfile(){
  }
 
  const {error}=await db.from("profiles")
- .update({username,display_name,bio,avatar_url})
- .eq("id",currentUser.id);
+  .update({username,display_name,bio,avatar_url})
+  .eq("id",currentUser.id);
 
  if(error){
   message("profileMessage","Could not save profile: "+error.message);
@@ -515,9 +638,9 @@ async function saveProfile(){
 
 async function loadMyQuestions(){
  const {data,error}=await db.from("questions")
- .select("id,title,description,status,created_at")
- .eq("user_id",currentUser.id)
- .order("created_at",{ascending:false});
+  .select("id,title,description,status,created_at")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
 
  const el=document.getElementById("myQuestions");
 
@@ -537,9 +660,9 @@ async function loadMyQuestions(){
 
 async function loadMyAnswers(){
  const {data,error}=await db.from("answers")
- .select("body,is_accepted,created_at")
- .eq("user_id",currentUser.id)
- .order("created_at",{ascending:false});
+  .select("body,is_accepted,created_at")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
 
  const el=document.getElementById("myAnswers");
 
@@ -551,7 +674,10 @@ async function loadMyAnswers(){
  el.innerHTML=(data||[]).map(a=>`
   <article class="card">
    <p>${safe(a.body)}</p>
-   <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>
+   <div class="meta">
+    ${new Date(a.created_at).toLocaleDateString()}
+    ${a.is_accepted?" · Accepted solution":""}
+   </div>
   </article>
  `).join("")||'<div class="card">You have not shared any solutions yet.</div>';
 }
@@ -560,8 +686,12 @@ async function updateAuth(){
  const {data}=await db.auth.getSession();
  currentUser=data.session?.user||null;
 
- document.getElementById("authButton").textContent=currentUser?"My Account":"Login / Join";
- document.getElementById("authButton").onclick=currentUser?showAccount:showAuth;
+ document.getElementById("authButton").textContent=
+  currentUser?"My Account":"Login / Join";
+
+ document.getElementById("authButton").onclick=
+  currentUser?showAccount:showAuth;
+
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
 }
 
@@ -614,13 +744,18 @@ async function logout(){
  await db.auth.signOut();
  currentUser=null;
  await updateAuth();
+
+ if(viewedMemberId){
+  await loadFollowInfo(viewedMemberId);
+ }
+
  showHome();
 }
 
 async function loadCategories(){
  const {data,error}=await db.from("categories")
- .select("id,name,slug")
- .order("name");
+  .select("id,name,slug")
+  .order("name");
 
  if(error){
   document.getElementById("categories").textContent=
@@ -641,14 +776,16 @@ async function loadCategories(){
 
  document.getElementById("questionCategory").innerHTML=
   '<option value="">Choose a category</option>'+
-  allCategories.map(c=>`<option value="${Number(c.id)}">${safe(c.name)}</option>`).join("");
+  allCategories.map(c=>
+   `<option value="${Number(c.id)}">${safe(c.name)}</option>`
+  ).join("");
 }
 
 async function loadQuestions(){
  const {data,error}=await db.from("questions")
- .select("id,title,description,status,category_id,user_id,created_at")
- .order("created_at",{ascending:false})
- .limit(50);
+  .select("id,title,description,status,category_id,user_id,created_at")
+  .order("created_at",{ascending:false})
+  .limit(50);
 
  if(error){
   const msg="Unable to load questions: "+error.message;
@@ -747,9 +884,9 @@ async function openQuestion(id){
 
 async function loadAnswers(){
  const {data,error}=await db.from("answers")
- .select("id,question_id,user_id,body,is_accepted,created_at")
- .eq("question_id",selectedQuestion.id)
- .order("created_at",{ascending:false});
+  .select("id,question_id,user_id,body,is_accepted,created_at")
+  .eq("question_id",selectedQuestion.id)
+  .order("created_at",{ascending:false});
 
  if(error){
   document.getElementById("answersList").textContent=
@@ -762,18 +899,15 @@ async function loadAnswers(){
    <p>${safe(a.body)}</p>
    <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
    <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
-   ${currentUser && currentUser.id===selectedQuestion.user_id && a.user_id!==currentUser.id && !a.is_accepted
-    ? `<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`
-    : ""}
+   ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted
+    ?`<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`
+    :""}
   </article>`
  ).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
 }
 
 async function acceptAnswer(answerId){
- if(!currentUser){
-  showAuth();
-  return;
- }
+ if(!currentUser){showAuth();return}
 
  if(!confirm("Are you sure you want to accept this solution?")){
   return;
@@ -841,6 +975,10 @@ async function vote(answer_id){
 db.auth.onAuthStateChange((_event,session)=>{
  currentUser=session?.user||null;
  updateAuth();
+
+ if(viewedMemberId&&!document.getElementById("publicProfile").classList.contains("hidden")){
+  loadFollowInfo(viewedMemberId);
+ }
 });
 
 async function start(){
