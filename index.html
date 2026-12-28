@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -43,6 +42,9 @@ a{color:var(--gold)}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
 .small{font-size:12px;color:var(--muted)}
 .badge{display:inline-block;padding:6px 10px;border-radius:20px;background:#292b30;font-size:12px;font-weight:bold;margin:5px 0}
+.member-name{background:none;border:0;color:var(--gold);padding:0;font-size:inherit;text-align:left}
+.member-name:hover{text-decoration:underline}
+.public-avatar{width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);background:#25272d}
 @media(max-width:600px){
 header{padding:15px}
 .logo{font-size:22px}
@@ -99,8 +101,32 @@ nav button{padding:9px;font-size:12px}
 
 <section id="leaderboard" class="hidden">
  <h2 class="section-title">SOLVEME Leaderboard</h2>
- <p class="small">Celebrating our most helpful community members.</p>
+ <p class="small">Celebrating our most helpful community members. Click a member's name to view their profile.</p>
  <div id="leaderboardList">Loading leaderboard...</div>
+</section>
+
+<!-- PUBLIC MEMBER PROFILE -->
+<section id="publicProfile" class="hidden">
+ <button class="outline" onclick="showLeaderboard()">← Back to Leaderboard</button>
+
+ <div class="card" style="text-align:center;margin-top:20px">
+  <img id="publicAvatar" class="public-avatar"
+   src="https://placehold.co/120x120/25272d/d6ad55?text=Member"
+   alt="Member profile photo">
+
+  <h2 id="publicDisplayName" class="gold-text">Member Profile</h2>
+  <p id="publicUsername" class="small"></p>
+  <p id="publicBio">Loading profile...</p>
+
+  <h2 id="publicPoints">0 Points</h2>
+  <div id="publicBadge"></div>
+ </div>
+
+ <h2 class="section-title">Questions Posted</h2>
+ <div id="publicQuestions">Loading questions...</div>
+
+ <h2 class="section-title">Solutions Shared</h2>
+ <div id="publicAnswers">Loading solutions...</div>
 </section>
 
 <section id="ask" class="hidden">
@@ -241,7 +267,7 @@ function message(id,text){
 }
 
 function showSection(id){
- ["home","explore","leaderboard","ask","auth","details","account"].forEach(s=>{
+ ["home","explore","leaderboard","publicProfile","ask","auth","details","account"].forEach(s=>{
   document.getElementById(s).classList.toggle("hidden",s!==id);
  });
  window.scrollTo(0,0);
@@ -268,7 +294,7 @@ async function loadLeaderboard(){
 
  const {data,error}=await db
   .from("profiles")
-  .select("username,display_name,reputation_points")
+  .select("id,username,display_name,reputation_points")
   .order("reputation_points",{ascending:false})
   .limit(50);
 
@@ -292,7 +318,10 @@ async function loadLeaderboard(){
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
      <div>
       <h3 style="color:${rankColor}">
-       ${medal} #${index+1} ${safe(member.display_name||member.username||"SOLVEME Member")}
+       ${medal} #${index+1}
+       <button class="member-name" onclick="openMemberProfile('${member.id}')">
+        ${safe(member.display_name||member.username||"SOLVEME Member")}
+       </button>
       </h3>
       <div class="meta">@${safe(member.username||"member")}</div>
       ${getReputationBadge(points)}
@@ -306,6 +335,107 @@ async function loadLeaderboard(){
    </article>
   `;
  }).join("");
+}
+
+/* PUBLIC MEMBER PROFILE */
+
+async function openMemberProfile(memberId){
+ showSection("publicProfile");
+
+ document.getElementById("publicDisplayName").textContent="Loading profile...";
+ document.getElementById("publicUsername").textContent="";
+ document.getElementById("publicBio").textContent="Loading profile...";
+ document.getElementById("publicPoints").textContent="";
+ document.getElementById("publicBadge").innerHTML="";
+ document.getElementById("publicQuestions").textContent="Loading questions...";
+ document.getElementById("publicAnswers").textContent="Loading solutions...";
+
+ const {data:member,error}=await db
+  .from("profiles")
+  .select("id,username,display_name,bio,avatar_url,reputation_points")
+  .eq("id",memberId)
+  .maybeSingle();
+
+ if(error){
+  document.getElementById("publicDisplayName").textContent="Profile unavailable";
+  document.getElementById("publicBio").textContent="Could not load this profile: "+error.message;
+  return;
+ }
+
+ if(!member){
+  document.getElementById("publicDisplayName").textContent="Member not found";
+  document.getElementById("publicBio").textContent="This member profile could not be found.";
+  return;
+ }
+
+ const points=Number(member.reputation_points)||0;
+
+ document.getElementById("publicDisplayName").textContent=
+  member.display_name||member.username||"SOLVEME Member";
+
+ document.getElementById("publicUsername").textContent=
+  "@"+(member.username||"member");
+
+ document.getElementById("publicBio").textContent=
+  member.bio||"This member has not added a biography yet.";
+
+ document.getElementById("publicAvatar").src=
+  member.avatar_url||"https://placehold.co/120x120/25272d/d6ad55?text=Member";
+
+ document.getElementById("publicPoints").textContent=points+" Points";
+ document.getElementById("publicBadge").innerHTML=getReputationBadge(points);
+
+ await loadPublicQuestions(memberId);
+ await loadPublicAnswers(memberId);
+}
+
+async function loadPublicQuestions(memberId){
+ const el=document.getElementById("publicQuestions");
+
+ const {data,error}=await db
+  .from("questions")
+  .select("id,title,description,status,created_at")
+  .eq("user_id",memberId)
+  .order("created_at",{ascending:false});
+
+ if(error){
+  el.textContent="Could not load member questions: "+error.message;
+  return;
+ }
+
+ el.innerHTML=(data||[]).map(q=>`
+  <article class="card">
+   <h3>${safe(q.title)}</h3>
+   <p>${safe(q.description)}</p>
+   <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div>
+  </article>
+ `).join("")||'<div class="card">This member has not posted any questions yet.</div>';
+}
+
+async function loadPublicAnswers(memberId){
+ const el=document.getElementById("publicAnswers");
+
+ const {data,error}=await db
+  .from("answers")
+  .select("body,is_accepted,created_at")
+  .eq("user_id",memberId)
+  .order("created_at",{ascending:false});
+
+ if(error){
+  el.textContent="Could not load member solutions: "+error.message;
+  return;
+ }
+
+ el.innerHTML=(data||[]).map(a=>`
+  <article class="card">
+   <p>${safe(a.body)}</p>
+   <div class="meta">
+    ${new Date(a.created_at).toLocaleDateString()}
+    ${a.is_accepted?" · Accepted solution":""}
+   </div>
+   ${a.is_accepted?'<span class="badge">✓ Accepted Solution</span>':""}
+  </article>
+ `).join("")||'<div class="card">This member has not shared any solutions yet.</div>';
 }
 
 function showAsk(){
