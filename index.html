@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -460,14 +459,45 @@ async function loadAnswers(){
  .select("id,question_id,user_id,body,is_accepted,created_at")
  .eq("question_id",selectedQuestion.id)
  .order("created_at",{ascending:false});
- if(error){document.getElementById("answersList").textContent="Could not load solutions: "+error.message;return}
+
+ if(error){
+  document.getElementById("answersList").textContent="Could not load solutions: "+error.message;
+  return;
+ }
+
  document.getElementById("answersList").innerHTML=(data||[]).map(a=>
  `<article class="card">
  <p>${safe(a.body)}</p>
  <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
  <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
+ ${currentUser && currentUser.id===selectedQuestion.user_id && a.user_id!==currentUser.id && !a.is_accepted
+ ? `<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`
+ : ""}
  </article>`
  ).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
+}
+
+async function acceptAnswer(answerId){
+ if(!currentUser){
+  showAuth();
+  return;
+ }
+
+ if(!confirm("Are you sure you want to accept this solution?")){
+  return;
+ }
+
+ const {error}=await db.rpc("accept_answer",{
+  p_answer_id:answerId
+ });
+
+ if(error){
+  alert("Could not accept solution: "+error.message);
+  return;
+ }
+
+ alert("Solution accepted! The answer author has earned 20 reputation points.");
+ await loadAnswers();
 }
 
 async function submitAnswer(){
@@ -511,4 +541,3 @@ start();
 </script>
 </body>
 </html>
-
