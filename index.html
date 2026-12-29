@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -90,7 +89,18 @@ a{color:var(--gold)}
 .saved-status{font-size:13px;color:var(--gold);margin:8px 0}
 .question-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:18px 0;align-items:center}
 .question-filters input,.question-filters select{margin:0}
-.filter-summary{font-size:13px;color:var(--muted);margin:10px 0}
+
+/* REPORTING FEATURE */
+.report-button{background:transparent;border:1px solid #777;color:#c5c5c5}
+.report-button:hover{border-color:#e49b8f;color:#ffb0a8}
+.report-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px}
+.report-modal{width:100%;max-width:480px;background:#191b20;border:1px solid #5b4a27;border-radius:12px;padding:24px;max-height:90vh;overflow-y:auto;box-shadow:0 15px 50px rgba(0,0,0,.5)}
+.report-modal h2{color:var(--gold);margin-top:0}
+.report-modal p{color:#c5c5c5;line-height:1.5}
+.report-modal label{display:block;margin-top:12px;color:#ddd;font-size:14px}
+.report-modal textarea{min-height:90px}
+.report-modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.report-status{font-size:13px;color:var(--gold);margin-top:12px;line-height:1.5}
 @media(max-width:600px){
  header{padding:15px}
  .logo{font-size:22px}
@@ -104,6 +114,7 @@ a{color:var(--gold)}
  .member-search-card{align-items:flex-start}
  .member-search-avatar{width:48px;height:48px}
  .question-filters{grid-template-columns:1fr}
+ .report-modal{padding:18px}
 }
 </style>
 </head>
@@ -241,6 +252,9 @@ a{color:var(--gold)}
    <div id="followMessage" class="small" style="margin-top:8px"></div>
    <div id="followList" class="follow-list hidden"></div>
   </div>
+  <div class="actions" style="justify-content:center">
+   <button class="report-button" id="reportMemberButton" onclick="openReportModal('member',viewedMemberId)">⚑ Report Member</button>
+  </div>
  </div>
  <h2 class="section-title">Questions Posted</h2><div id="publicQuestions">Loading questions...</div>
  <h2 class="section-title">Solutions Shared</h2><div id="publicAnswers">Loading solutions...</div>
@@ -306,6 +320,33 @@ a{color:var(--gold)}
  <h2 class="section-title">My Questions</h2><div id="myQuestions">Loading...</div>
  <h2 class="section-title">My Answers</h2><div id="myAnswers">Loading...</div>
 </section>
+
+<!-- REPORT FORM -->
+<div id="reportModal" class="report-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+ <div class="report-modal">
+  <h2 id="reportModalTitle">Report Content</h2>
+  <p id="reportModalDescription">Tell us why you are reporting this content. Reports are private and sent to the SOLVEME moderation system.</p>
+  <form id="reportForm" onsubmit="submitContentReport(event)">
+   <label for="reportReason">Reason for report</label>
+   <select id="reportReason" required>
+    <option value="">Choose a reason</option>
+    <option value="spam">Spam or unwanted promotion</option>
+    <option value="harassment">Harassment or bullying</option>
+    <option value="inappropriate">Inappropriate content</option>
+    <option value="misinformation">Misleading or harmful information</option>
+    <option value="scam">Scam or fraudulent activity</option>
+    <option value="other">Other concern</option>
+   </select>
+   <label for="reportDetails">Additional details (optional)</label>
+   <textarea id="reportDetails" maxlength="1000" placeholder="Explain your concern (maximum 1000 characters)..."></textarea>
+   <div class="report-modal-actions">
+    <button class="gold" id="submitReportButton" type="submit">Submit Report</button>
+    <button class="outline" type="button" onclick="closeReportModal()">Cancel</button>
+   </div>
+   <div id="reportStatus" class="report-status" aria-live="polite"></div>
+  </form>
+ </div>
+</div>
 </main>
 <footer>
  <div class="logo">SOLVEME.</div>
@@ -313,14 +354,133 @@ a{color:var(--gold)}
  <p class="small">© 2026 SOLVEME. All rights reserved.</p>
 </footer>
 
-<script>
-const SUPABASE_URL="https://qdmfvubistiidmafbwfo.supabase.co";
+<script>const SUPABASE_URL="https://qdmfvubistiidmafbwfo.supabase.co";
 const SUPABASE_KEY="sb_publishable_7zmoXrLOGJPoZPmX8LzdBw_Q8zx-_pX";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,selectedQuestion=null,allQuestions=[],allCategories=[];
 let viewedMemberId=null,isFollowingMember=false;
 let memberSearchTimer=null,savedQuestionIds=new Set();
+
+/* REPORTING FEATURE */
+
+let reportTargetType=null;
+let reportTargetId=null;
+
+function openReportModal(type,id){
+ if(!currentUser){
+  alert("Please log in before submitting a report.");
+  showAuth();
+  return;
+ }
+ if(!["question","answer","member"].includes(type)||!id){
+  alert("This content could not be identified for reporting.");
+  return;
+ }
+ if(type==="member"&&String(id)===String(currentUser.id)){
+  alert("You cannot report your own member profile.");
+  return;
+ }
+
+ reportTargetType=type;
+ reportTargetId=String(id);
+
+ const labels={
+  question:"Report Question",
+  answer:"Report Solution",
+  member:"Report Member"
+ };
+
+ document.getElementById("reportModalTitle").textContent=labels[type];
+ document.getElementById("reportModalDescription").textContent=
+  "Choose the reason for your report. Your report is private and will be stored securely for moderation.";
+ document.getElementById("reportReason").value="";
+ document.getElementById("reportDetails").value="";
+ document.getElementById("reportStatus").textContent="";
+ document.getElementById("submitReportButton").disabled=false;
+ document.getElementById("submitReportButton").textContent="Submit Report";
+ document.getElementById("reportModal").classList.remove("hidden");
+ document.body.style.overflow="hidden";
+}
+
+function closeReportModal(){
+ document.getElementById("reportModal").classList.add("hidden");
+ document.body.style.overflow="";
+ reportTargetType=null;
+ reportTargetId=null;
+}
+
+async function submitContentReport(event){
+ event.preventDefault();
+
+ if(!currentUser){
+  alert("Please log in before submitting a report.");
+  closeReportModal();
+  showAuth();
+  return;
+ }
+ if(!reportTargetType||!reportTargetId){
+  document.getElementById("reportStatus").textContent="The report target is missing. Please close this form and try again.";
+  return;
+ }
+
+ const reason=document.getElementById("reportReason").value;
+ const details=document.getElementById("reportDetails").value.trim();
+ const button=document.getElementById("submitReportButton");
+ const status=document.getElementById("reportStatus");
+
+ if(!reason){
+  status.textContent="Please choose a reason for your report.";
+  return;
+ }
+ if(details.length>1000){
+  status.textContent="Your additional details must be 1000 characters or fewer.";
+  return;
+ }
+
+ button.disabled=true;
+ button.textContent="Submitting...";
+ status.textContent="Submitting your report securely...";
+
+ const report={
+  reporter_id:currentUser.id,
+  target_type:reportTargetType,
+  target_id:reportTargetId,
+  reason,
+  details:details||null
+ };
+
+ const {error}=await db.from("content_reports").insert(report);
+
+ if(error){
+  button.disabled=false;
+  button.textContent="Submit Report";
+
+  if(error.code==="23505"){
+   status.textContent="You have already reported this item. Thank you for helping keep SOLVEME safe.";
+   return;
+  }
+
+  console.error("Report submission error:",error);
+  status.textContent="Your report could not be submitted: "+error.message;
+  return;
+ }
+
+ status.textContent="Thank you. Your report has been submitted successfully.";
+ button.textContent="Report Submitted";
+
+ setTimeout(()=>closeReportModal(),1600);
+}
+
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&!document.getElementById("reportModal").classList.contains("hidden")){
+  closeReportModal();
+ }
+});
+
+document.getElementById("reportModal").addEventListener("click",event=>{
+ if(event.target.id==="reportModal")closeReportModal();
+});
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -400,6 +560,7 @@ async function loadSavedQuestions(){
    <div class="saved-question-actions">
     <button class="gold" type="button" data-saved-open="${safe(q.id)}">View Solutions</button>
     <button class="outline" type="button" data-saved-remove="${safe(q.id)}">Remove Saved Question</button>
+    <button class="report-button" type="button" onclick="openReportModal('question','${safe(q.id)}')">⚑ Report Question</button>
    </div></article>`;
  }).join("");
  el.querySelectorAll("[data-saved-open]").forEach(b=>b.addEventListener("click",()=>openQuestionById(b.dataset.savedOpen)));
@@ -445,7 +606,6 @@ function clearQuestionFilters(){
 
 function updateCategoryChips(){
  const selected=document.getElementById("exploreCategory")?.value||"";
-
  document.querySelectorAll("[data-category-chip]").forEach(button=>{
   const id=button.dataset.categoryChip||"";
   button.classList.toggle("active",id===selected);
@@ -664,9 +824,7 @@ async function markAllNotificationsRead(){
  const {error}=await db.from("notifications").update({is_read:true}).eq("recipient_id",currentUser.id).eq("is_read",false);
  if(error){alert("Could not update notifications: "+error.message);return}
  await loadNotifications();
-}
-
-/* PUBLIC MEMBER PROFILE */
+}/* PUBLIC MEMBER PROFILE */
 
 async function openMemberProfile(memberId){
  viewedMemberId=memberId;showSection("publicProfile");
@@ -681,6 +839,8 @@ async function openMemberProfile(memberId){
  document.getElementById("followList").classList.add("hidden");
  document.getElementById("followList").innerHTML="";
  const button=document.getElementById("followButton");button.disabled=false;button.classList.remove("hidden");button.textContent="Follow Member";
+ const reportButton=document.getElementById("reportMemberButton");
+ reportButton.classList.toggle("hidden",!!currentUser&&String(currentUser.id)===String(memberId));
  const {data:member,error}=await db.from("profiles").select("id,username,display_name,bio,avatar_url,reputation_points").eq("id",memberId).maybeSingle();
  if(error||!member){
   document.getElementById("publicDisplayName").textContent=error?"Profile unavailable":"Member not found";
@@ -903,6 +1063,7 @@ function renderQuestionList(items,targetId){
    <div class="saved-question-actions">
     <button class="gold" type="button" data-open-question="${safe(q.id)}">View Solutions</button>
     <button class="save-button ${saved?"is-saved":""}" type="button" data-save-question="${safe(q.id)}">${saved?"★ Saved — Remove":"☆ Save Question"}</button>
+    <button class="report-button" type="button" onclick="openReportModal('question','${safe(q.id)}')">⚑ Report Question</button>
    </div></article>`;
  }).join("")||'<div class="card">No questions found. Be the first to ask!</div>';
 
@@ -952,7 +1113,10 @@ async function openQuestionById(id){
  document.getElementById("questionDetails").innerHTML=
   `<article class="card"><h2>${safe(question.title)}</h2><p>${safe(question.description)}</p>
   <div class="meta">Posted ${new Date(question.created_at).toLocaleString()}</div>
-  <button class="save-button ${saved?"is-saved":""}" type="button" id="detailSaveButton">${saved?"★ Saved — Remove":"☆ Save Question"}</button></article>`;
+  <div class="actions">
+   <button class="save-button ${saved?"is-saved":""}" type="button" id="detailSaveButton">${saved?"★ Saved — Remove":"☆ Save Question"}</button>
+   <button class="report-button" type="button" onclick="openReportModal('question','${safe(question.id)}')">⚑ Report Question</button>
+  </div></article>`;
 
  document.getElementById("detailSaveButton").addEventListener("click",async()=>{
   await toggleSavedQuestion(question.id);
@@ -976,8 +1140,11 @@ async function loadAnswers(){
  document.getElementById("answersList").innerHTML=(data||[]).map(a=>
   `<article class="card"><p>${safe(a.body)}</p>
   <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
-  <button class="outline" onclick="vote('${safe(a.id)}')">👍 Vote</button>
-  ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted?`<button class="outline" onclick="acceptAnswer('${safe(a.id)}')">✓ Accept Solution</button>`:""}
+  <div class="actions">
+   <button class="outline" onclick="vote('${safe(a.id)}')">👍 Vote</button>
+   <button class="report-button" type="button" onclick="openReportModal('answer','${safe(a.id)}')">⚑ Report Solution</button>
+   ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted?`<button class="outline" onclick="acceptAnswer('${safe(a.id)}')">✓ Accept Solution</button>`:""}
+  </div>
  </article>`
  ).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
 }
@@ -1048,6 +1215,7 @@ db.auth.onAuthStateChange((_event,session)=>{
 
  if(viewedMemberId&&!document.getElementById("publicProfile").classList.contains("hidden")){
   loadFollowInfo(viewedMemberId);
+  document.getElementById("reportMemberButton").classList.toggle("hidden",!!currentUser&&String(currentUser.id)===String(viewedMemberId));
  }
 });
 
