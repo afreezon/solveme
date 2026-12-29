@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,6 +60,18 @@ a{color:var(--gold)}
 .notification .meta{margin-bottom:8px}
 .notification-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .notification-count{display:inline-block;background:#d6ad55;color:#111;border-radius:20px;padding:2px 7px;font-size:11px;margin-left:4px}
+
+/* MEMBER DASHBOARD */
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:20px}
+.dashboard-stat{background:var(--panel);padding:20px;border:1px solid #303137;border-radius:10px}
+.dashboard-stat h2{font-size:30px;margin:12px 0 0;color:var(--gold)}
+.dashboard-stat .stat-label{color:var(--muted);font-size:13px}
+.dashboard-activity{padding:16px;background:#25272d;border:1px solid #41434a;border-radius:9px;margin:10px 0}
+.dashboard-activity p{line-height:1.5;margin:5px 0}
+.dashboard-activity .meta{margin-bottom:5px}
+.dashboard-welcome{background:linear-gradient(135deg,#292820,#191b20);border:1px solid #5b4a27;border-radius:10px;padding:22px;margin-top:20px}
+.dashboard-welcome h3{color:var(--gold);margin-top:0}
+
 @media(max-width:600px){
 header{padding:15px}
 .logo{font-size:22px}
@@ -68,6 +79,9 @@ nav{gap:7px}
 nav button{padding:9px;font-size:12px}
 .hero{padding-top:40px}
 .search{flex-direction:column}
+.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-stat{padding:14px}
+.dashboard-stat h2{font-size:25px}
 }
 </style>
 </head>
@@ -79,6 +93,7 @@ nav button{padding:9px;font-size:12px}
   <button class="outline" onclick="showHome()">Home</button>
   <button class="outline" onclick="showQuestions()">Explore</button>
   <button class="outline" onclick="showLeaderboard()">Leaderboard</button>
+  <button class="outline hidden" id="dashboardButton" onclick="showDashboard()">My Dashboard</button>
   <button class="outline hidden" id="notificationsButton" onclick="showNotifications()">Notifications <span id="notificationCount"></span></button>
   <button class="gold" onclick="showAsk()">Ask a Question</button>
   <button class="outline" id="authButton" onclick="showAuth()">Login / Join</button>
@@ -115,6 +130,49 @@ nav button{padding:9px;font-size:12px}
  <h2 class="section-title">SOLVEME Leaderboard</h2>
  <p class="small">Celebrating our most helpful community members. Click a member's name to view their profile.</p>
  <div id="leaderboardList">Loading leaderboard...</div>
+</section>
+
+<!-- MEMBER DASHBOARD -->
+<section id="dashboard" class="hidden">
+ <h2 class="section-title">My SOLVEME Dashboard</h2>
+ <div class="dashboard-welcome">
+  <h3 id="dashboardGreeting">Welcome to your dashboard!</h3>
+  <p class="small">Your contributions, achievements and community activity in one place.</p>
+  <div id="dashboardBadge"></div>
+ </div>
+
+ <div class="dashboard-grid">
+  <div class="dashboard-stat">
+   <div class="stat-label">Questions Posted</div>
+   <h2 id="dashQuestions">0</h2>
+  </div>
+  <div class="dashboard-stat">
+   <div class="stat-label">Solutions Shared</div>
+   <h2 id="dashAnswers">0</h2>
+  </div>
+  <div class="dashboard-stat">
+   <div class="stat-label">Accepted Solutions</div>
+   <h2 id="dashAccepted">0</h2>
+  </div>
+  <div class="dashboard-stat">
+   <div class="stat-label">Followers</div>
+   <h2 id="dashFollowers">0</h2>
+  </div>
+  <div class="dashboard-stat">
+   <div class="stat-label">Reputation Points</div>
+   <h2 id="dashPoints">0</h2>
+  </div>
+ </div>
+
+ <h2 class="section-title">Recent Activity</h2>
+ <p class="small">Your latest questions and solutions shared with the community.</p>
+ <div id="dashboardActivity">Loading activity...</div>
+
+ <div class="actions">
+  <button class="gold" onclick="showAccount()">Edit My Profile</button>
+  <button class="outline" onclick="loadDashboard()">Refresh Dashboard</button>
+  <button class="outline" onclick="showQuestions()">Explore Questions</button>
+ </div>
 </section>
 
 <section id="notifications" class="hidden">
@@ -263,7 +321,7 @@ function message(id,text){
 }
 
 function showSection(id){
- ["home","explore","leaderboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
+ ["home","explore","leaderboard","dashboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
   document.getElementById(s).classList.toggle("hidden",s!==id);
  });
  window.scrollTo(0,0);
@@ -309,6 +367,157 @@ async function loadLeaderboard(){
    if(id)openMemberProfile(id);
   });
  });
+}
+
+/* MEMBER DASHBOARD */
+
+async function showDashboard(){
+ if(!currentUser){
+  showAuth();
+  return;
+ }
+ showSection("dashboard");
+ await loadDashboard();
+}
+
+async function loadDashboard(){
+ if(!currentUser){
+  showAuth();
+  return;
+ }
+
+ const activityEl=document.getElementById("dashboardActivity");
+ activityEl.textContent="Loading your dashboard...";
+
+ const greeting=document.getElementById("dashboardGreeting");
+ greeting.textContent="Welcome, "+(currentUser.email||"SOLVEME Member")+"!";
+
+ const [
+  profileResult,
+  questionsResult,
+  answersResult,
+  acceptedResult,
+  followersResult,
+  recentQuestionsResult,
+  recentAnswersResult
+ ]=await Promise.all([
+  db.from("profiles")
+   .select("display_name,username,reputation_points")
+   .eq("id",currentUser.id).maybeSingle(),
+
+  db.from("questions")
+   .select("id",{count:"exact",head:true})
+   .eq("user_id",currentUser.id),
+
+  db.from("answers")
+   .select("id",{count:"exact",head:true})
+   .eq("user_id",currentUser.id),
+
+  db.from("answers")
+   .select("id",{count:"exact",head:true})
+   .eq("user_id",currentUser.id)
+   .eq("is_accepted",true),
+
+  db.from("member_follows")
+   .select("id",{count:"exact",head:true})
+   .eq("following_id",currentUser.id),
+
+  db.from("questions")
+   .select("id,title,created_at")
+   .eq("user_id",currentUser.id)
+   .order("created_at",{ascending:false})
+   .limit(5),
+
+  db.from("answers")
+   .select("id,body,created_at,is_accepted")
+   .eq("user_id",currentUser.id)
+   .order("created_at",{ascending:false})
+   .limit(5)
+ ]);
+
+ const errors=[
+  profileResult.error,
+  questionsResult.error,
+  answersResult.error,
+  acceptedResult.error,
+  followersResult.error,
+  recentQuestionsResult.error,
+  recentAnswersResult.error
+ ].filter(Boolean);
+
+ if(profileResult.data){
+  const displayName=profileResult.data.display_name||profileResult.data.username;
+  if(displayName){
+   greeting.textContent="Welcome back, "+displayName+"!";
+  }
+ }
+
+ const points=Number(profileResult.data?.reputation_points)||0;
+
+ document.getElementById("dashQuestions").textContent=
+  questionsResult.error?"—":questionsResult.count??0;
+
+ document.getElementById("dashAnswers").textContent=
+  answersResult.error?"—":answersResult.count??0;
+
+ document.getElementById("dashAccepted").textContent=
+  acceptedResult.error?"—":acceptedResult.count??0;
+
+ document.getElementById("dashFollowers").textContent=
+  followersResult.error?"—":followersResult.count??0;
+
+ document.getElementById("dashPoints").textContent=
+  profileResult.error?"—":points;
+
+ document.getElementById("dashboardBadge").innerHTML=
+  profileResult.error?"":getReputationBadge(points);
+
+ if(errors.length){
+  console.error("Some dashboard information could not be loaded:",errors);
+ }
+
+ const activities=[];
+
+ if(!recentQuestionsResult.error){
+  (recentQuestionsResult.data||[]).forEach(q=>{
+   activities.push({
+    type:"question",
+    text:q.title,
+    date:q.created_at,
+    accepted:false
+   });
+  });
+ }
+
+ if(!recentAnswersResult.error){
+  (recentAnswersResult.data||[]).forEach(a=>{
+   activities.push({
+    type:"answer",
+    text:a.body,
+    date:a.created_at,
+    accepted:a.is_accepted
+   });
+  });
+ }
+
+ activities.sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+ if(activities.length===0){
+  activityEl.innerHTML='<div class="card">You have not posted any questions or solutions yet. Start by asking a question or helping another member!</div>';
+  return;
+ }
+
+ activityEl.innerHTML=activities.slice(0,10).map(activity=>{
+  const date=new Date(activity.date).toLocaleString();
+  const heading=activity.type==="question"?"You posted a question":"You shared a solution";
+  const accepted=activity.accepted?'<span class="badge">✓ Accepted Solution</span>':"";
+  return `<article class="dashboard-activity">
+   <div class="meta">${safe(date)}</div>
+   <strong class="gold-text">${heading}</strong>
+   <p>${safe(activity.text)}</p>
+   ${accepted}
+  </article>`;
+ }).join("");
 }
 
 /* NOTIFICATIONS */
@@ -718,6 +927,7 @@ async function updateAuth(){
  document.getElementById("authButton").textContent=currentUser?"My Account":"Login / Join";
  document.getElementById("authButton").onclick=currentUser?showAccount:showAuth;
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
+ document.getElementById("dashboardButton").classList.toggle("hidden",!currentUser);
  document.getElementById("notificationsButton").classList.toggle("hidden",!currentUser);
  if(currentUser)await updateNotificationCount();
 }
@@ -916,6 +1126,7 @@ db.auth.onAuthStateChange((_event,session)=>{
  document.getElementById("authButton").textContent=currentUser?"My Account":"Login / Join";
  document.getElementById("authButton").onclick=currentUser?showAccount:showAuth;
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
+ document.getElementById("dashboardButton").classList.toggle("hidden",!currentUser);
  document.getElementById("notificationsButton").classList.toggle("hidden",!currentUser);
  if(currentUser){
   updateNotificationCount();
