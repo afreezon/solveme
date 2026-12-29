@@ -1,695 +1,1136 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SOLVEME — Find Solutions. Change Lives.</title>
-<meta name="description" content="SOLVEME connects people with problems to people with solutions.">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-:root{--gold:#d6ad55;--dark:#101114;--panel:#191b20;--muted:#a5a6ad}
-*{box-sizing:border-box}
-body{margin:0;background:var(--dark);color:#fff;font-family:Arial,sans-serif}
-header{padding:18px 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #303137;gap:12px;flex-wrap:wrap}
-.logo{font-size:27px;font-weight:900;color:var(--gold);letter-spacing:2px}
-nav{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
-button{cursor:pointer;border:0;border-radius:7px;padding:11px 16px;font-weight:bold}
-button:disabled{opacity:.6;cursor:wait}
-.gold{background:var(--gold);color:#171717}
-.outline{background:transparent;border:1px solid var(--gold);color:var(--gold)}
-main{max-width:1100px;margin:auto;padding:35px 20px}
-.hero{text-align:center;padding:65px 15px 55px}
-.hero h1{font-size:clamp(35px,6vw,58px);margin:0 0 15px}
-.hero h1 span{color:var(--gold)}
-.hero p{color:var(--muted);font-size:17px;line-height:1.7}
-.search{max-width:600px;margin:25px auto;display:flex;gap:8px}
-input,textarea,select{width:100%;padding:13px;background:#25272d;border:1px solid #41434a;border-radius:7px;color:white;margin:7px 0;font-size:15px}
-textarea{min-height:100px;resize:vertical}
-.section-title{color:var(--gold);margin-top:35px}
-.categories{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0}
-.chip{background:#25272d;color:white;border:1px solid #45464b}
-.chip.active{background:var(--gold);color:#111}
-.card{background:var(--panel);padding:20px;border:1px solid #303137;border-radius:10px;margin:14px 0}
-.card h3{margin-top:0}
-.card p{color:#d0d0d0;line-height:1.6;white-space:pre-wrap}
-.meta{font-size:12px;color:var(--muted);margin:12px 0}
-.gold-text{color:var(--gold)}
-.form-box{max-width:520px;margin:25px auto}
-.hidden{display:none!important}
-.notice{padding:12px;background:#292b30;border-radius:7px;margin:12px 0;color:var(--gold)}
-footer{text-align:center;padding:35px;color:var(--muted);border-top:1px solid #303137;margin-top:50px}
-a{color:var(--gold)}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
-.small{font-size:12px;color:var(--muted)}
-.badge{display:inline-block;padding:6px 10px;border-radius:20px;background:#292b30;font-size:12px;font-weight:bold;margin:5px 0}
-.member-name{background:none;border:0;color:var(--gold);padding:0;font-size:inherit;text-align:left}
-.member-name:hover{text-decoration:underline}
-.public-avatar{width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);background:#25272d}
-.follow-stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:15px}
-.follow-stat{background:#25272d;border:1px solid #45464b;color:var(--gold);padding:10px 15px;border-radius:7px}
-.follow-list{margin-top:15px;text-align:left}
-.follow-member{display:flex;align-items:center;gap:12px;padding:12px;background:#25272d;border-radius:8px;margin:8px 0}
-.follow-member img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#191b20}
-.follow-member-info{flex:1;min-width:0}
-.follow-member-info strong{display:block;color:var(--gold);overflow-wrap:anywhere}
-.follow-member-info span{font-size:12px;color:var(--muted)}
-.notification{padding:16px;background:#25272d;border:1px solid #41434a;border-radius:9px;margin:12px 0}
-.notification.unread{border-left:4px solid var(--gold);background:#292820}
-.notification p{line-height:1.5;margin:5px 0}
-.notification-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.notification-count{display:inline-block;background:#d6ad55;color:#111;border-radius:20px;padding:2px 7px;font-size:11px;margin-left:4px}
-.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:20px}
-.dashboard-stat{background:var(--panel);padding:20px;border:1px solid #303137;border-radius:10px}
-.dashboard-stat h2{font-size:30px;margin:12px 0 0;color:var(--gold)}
-.dashboard-stat .stat-label{color:var(--muted);font-size:13px}
-.dashboard-activity{padding:16px;background:#25272d;border:1px solid #41434a;border-radius:9px;margin:10px 0}
-.dashboard-activity p{line-height:1.5;margin:5px 0}
-.dashboard-activity .meta{margin-bottom:5px}
-.dashboard-welcome{background:linear-gradient(135deg,#292820,#191b20);border:1px solid #5b4a27;border-radius:10px;padding:22px;margin-top:20px}
-.dashboard-welcome h3{color:var(--gold);margin-top:0}
-.member-search-box{max-width:700px;margin:20px 0}
-.member-search-results{margin-top:20px}
-.member-search-card{display:flex;align-items:center;gap:15px}
-.member-search-avatar{width:65px;height:65px;flex-shrink:0;border-radius:50%;object-fit:cover;border:2px solid var(--gold);background:#25272d}
-.member-search-info{flex:1;min-width:0}
-.member-search-info h3{margin:0 0 5px;color:var(--gold)}
-.member-search-info p{margin:4px 0;font-size:13px;overflow-wrap:anywhere}
-.member-search-info .meta{margin:4px 0}
-.member-search-empty{text-align:center;padding:25px;color:var(--muted)}
-.feed-item{padding:17px;background:var(--panel);border:1px solid #303137;border-radius:9px;margin:12px 0}
-.feed-item p{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-.feed-type{display:inline-block;background:#292820;color:var(--gold);border:1px solid #5b4a27;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:bold}
-.feed-member{background:none;border:0;color:var(--gold);padding:0;font-size:inherit;font-weight:bold}
-.feed-member:hover{text-decoration:underline}
-.feed-empty{text-align:center;padding:25px;color:var(--muted);background:var(--panel);border-radius:9px;margin:12px 0}
-.feed-error{color:#ffb0a8;font-size:13px;margin:10px 0}
-.saved-question-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
-.save-button{background:#25272d;border:1px solid var(--gold);color:var(--gold)}
-.save-button.is-saved{background:#292820;color:var(--gold)}
-.saved-status{font-size:13px;color:var(--gold);margin:8px 0}
-.question-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:18px 0;align-items:center}
-.question-filters input,.question-filters select{margin:0}
-
-/* REPORTING */
-.report-button{background:transparent;border:1px solid #777;color:#c5c5c5}
-.report-button:hover{border-color:#e49b8f;color:#ffb0a8}
-.report-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px}
-.report-modal{width:100%;max-width:480px;background:#191b20;border:1px solid #5b4a27;border-radius:12px;padding:24px;max-height:90vh;overflow-y:auto;box-shadow:0 15px 50px rgba(0,0,0,.5)}
-.report-modal h2{color:var(--gold);margin-top:0}
-.report-modal p{color:#c5c5c5;line-height:1.5}
-.report-modal label{display:block;margin-top:12px;color:#ddd;font-size:14px}
-.report-modal textarea{min-height:90px}
-.report-modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
-.report-status{font-size:13px;color:var(--gold);margin-top:12px;line-height:1.5}
-
-/* ADMIN PANEL */
-.admin-report-card{background:var(--panel);border:1px solid #5b4a27;border-radius:10px;padding:20px;margin:14px 0}
-.admin-report-card h3{color:var(--gold);margin-top:0}
-.admin-status{padding:12px;background:#292b30;border-radius:7px;margin:12px 0;color:var(--gold)}
-.admin-report-meta{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.admin-report-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.admin-status-select{max-width:220px}
-@media(max-width:600px){
- header{padding:15px}
- .logo{font-size:22px}
- nav{gap:7px}
- nav button{padding:9px;font-size:12px}
- .hero{padding-top:40px}
- .search{flex-direction:column}
- .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .dashboard-stat{padding:14px}
- .dashboard-stat h2{font-size:25px}
- .member-search-card{align-items:flex-start;flex-wrap:wrap}
- .member-search-avatar{width:48px;height:48px}
- .question-filters{grid-template-columns:1fr}
- .report-modal{padding:18px}
+/* LEADERBOARD */
+function showLeaderboard() {
+    showSection("leaderboard");
+    loadLeaderboard();
 }
-</style>
-</head>
-<body>
-<header>
- <div class="logo">SOLVEME.</div>
- <nav>
-  <button class="outline" onclick="showHome()">Home</button>
-  <button class="outline" onclick="showQuestions()">Explore</button>
-  <button class="outline" onclick="showMembers()">Members</button>
-  <button class="outline" onclick="showActivityFeed()">Activity Feed</button>
-  <button class="outline" onclick="showLeaderboard()">Leaderboard</button>
-  <button class="outline hidden" id="dashboardButton" onclick="showDashboard()">My Dashboard</button>
-  <button class="outline hidden" id="adminButton" onclick="showAdminDashboard()">Admin Panel</button>
-  <button class="outline hidden" id="notificationsButton" onclick="showNotifications()">Notifications <span id="notificationCount"></span></button>
-  <button class="gold" onclick="showAsk()">Ask a Question</button>
-  <button class="outline" id="authButton" onclick="showAuth()">Login / Join</button>
-  <button class="outline hidden" id="logoutButton" onclick="logout()">Logout</button>
- </nav>
-</header>
-<main>
-<section id="home">
- <div class="hero">
-  <h1>Every Problem Has A <span>Solution.</span></h1>
-  <p>Ask questions. Share knowledge. Help people.<br>Together, we can solve real-world problems.</p>
-  <div class="search">
-   <input id="searchInput" placeholder="What problem are you trying to solve?" onkeydown="if(event.key==='Enter')searchQuestions()">
-   <button class="gold" onclick="searchQuestions()">Search</button>
-  </div>
-  <button class="gold" onclick="showAsk()">ASK YOUR QUESTION</button>
- </div>
- <h2 class="section-title">Explore Categories</h2>
- <div class="categories" id="categories"><span class="small">Loading categories...</span></div>
- <h2 class="section-title">Recent Questions</h2>
- <div id="homeQuestions">Loading questions...</div>
- <button class="outline" onclick="showQuestions()">Explore All Questions</button>
-</section>
 
-<section id="explore" class="hidden">
- <h2 class="section-title">Explore Problems</h2>
- <div class="question-filters">
-  <input id="exploreSearch" type="search" placeholder="Search questions..." oninput="applyQuestionFilters()">
-  <select id="exploreCategory" onchange="applyQuestionFilters()"><option value="">All categories</option></select>
-  <select id="exploreSort" onchange="applyQuestionFilters()">
-   <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option>
-  </select>
- </div>
- <div class="actions"><button class="outline" onclick="clearQuestionFilters()">Clear Filters</button></div>
- <div class="categories" id="exploreCategories"></div>
- <div id="filterSummary" class="filter-summary"></div>
- <div id="allQuestions">Loading...</div>
-</section>
+async function loadLeaderboard() {
+    const el = document.getElementById("leaderboardList");
+    el.innerHTML = '<div class="card">Loading leaderboard...</div>';
 
-<section id="members" class="hidden">
- <h2 class="section-title">Discover SOLVEME Members</h2>
- <p class="small">Find people in the community, discover their knowledge and follow members you want to learn from.</p>
- <div class="member-search-box">
-  <input id="memberSearchInput" type="search" placeholder="Search by username or display name..." oninput="searchMembers()">
-  <div class="actions"><button class="gold" onclick="searchMembers()">Search Members</button><button class="outline" onclick="clearMemberSearch()">Clear Search</button></div>
- </div>
- <h3 class="section-title" id="memberSearchHeading">Community Members</h3>
- <div id="memberSearchResults" class="member-search-results">Loading members...</div>
-</section>
+    const { data, error } = await db.from("profiles")
+        .select("id,username,display_name,avatar_url,reputation_points")
+        .order("reputation_points", { ascending: false })
+        .limit(50);
 
-<section id="activityFeed" class="hidden">
- <h2 class="section-title">SOLVEME Community Activity</h2>
- <p class="small">See what's happening across the SOLVEME community: new members, questions, solutions and accepted answers.</p>
- <div class="actions"><button class="gold" onclick="loadActivityFeed()">Refresh Feed</button></div>
- <div id="activityFeedContent">Loading community activity...</div>
-</section>
+    if (error) {
+        el.innerHTML = '<div class="card">Could not load leaderboard: ' + safe(error.message) + '</div>';
+        return;
+    }
 
-<section id="leaderboard" class="hidden">
- <h2 class="section-title">SOLVEME Leaderboard</h2>
- <p class="small">Celebrating our most helpful community members. Click a member's name to view their profile.</p>
- <div id="leaderboardList">Loading leaderboard...</div>
-</section>
+    if (!data?.length) {
+        el.innerHTML = '<div class="card">The leaderboard will appear when members start contributing.</div>';
+        return;
+    }
 
-<section id="dashboard" class="hidden">
- <h2 class="section-title">My SOLVEME Dashboard</h2>
- <div class="dashboard-welcome">
-  <h3 id="dashboardGreeting">Welcome to your dashboard!</h3>
-  <p class="small">Your contributions, achievements and community activity in one place.</p>
-  <div id="dashboardBadge"></div>
- </div>
- <div class="dashboard-grid">
-  <div class="dashboard-stat"><div class="stat-label">Questions Posted</div><h2 id="dashQuestions">0</h2></div>
-  <div class="dashboard-stat"><div class="stat-label">Solutions Shared</div><h2 id="dashAnswers">0</h2></div>
-  <div class="dashboard-stat"><div class="stat-label">Accepted Solutions</div><h2 id="dashAccepted">0</h2></div>
-  <div class="dashboard-stat"><div class="stat-label">Followers</div><h2 id="dashFollowers">0</h2></div>
-  <div class="dashboard-stat"><div class="stat-label">Reputation Points</div><h2 id="dashPoints">0</h2></div>
- </div>
- <h2 class="section-title">Recent Activity</h2>
- <p class="small">Your latest questions and solutions shared with the community.</p>
- <div id="dashboardActivity">Loading activity...</div>
- <h2 class="section-title">My Saved Questions</h2>
- <p class="small">Questions you have bookmarked to read, answer or revisit later.</p>
- <div class="actions"><button class="gold" onclick="loadSavedQuestions()">Refresh Saved Questions</button></div>
- <div id="savedQuestionsList">Loading saved questions...</div>
- <div class="actions">
-  <button class="gold" onclick="showAccount()">Edit My Profile</button>
-  <button class="outline" onclick="loadDashboard()">Refresh Dashboard</button>
-  <button class="outline" onclick="showQuestions()">Explore Questions</button>
- </div>
-</section>
-
-<!-- ADMIN MODERATION DASHBOARD -->
-<section id="adminDashboard" class="hidden">
- <h2 class="section-title">SOLVEME Admin Moderation</h2>
- <p class="small">Private moderation area. Review reports submitted by community members and update their status.</p>
- <div class="admin-status" id="adminReportStatus">Checking administrator access...</div>
- <div class="actions">
-  <button class="gold" onclick="loadAdminReports()">Refresh Reports</button>
-  <button class="outline" onclick="showHome()">Back to Home</button>
- </div>
- <div id="adminReportsList">Loading reports...</div>
-</section>
-
-<section id="notifications" class="hidden">
- <h2 class="section-title">My Notifications</h2>
- <p class="small">Stay updated when members follow you, answer your questions or your solutions are accepted.</p>
- <div class="actions"><button class="outline" onclick="markAllNotificationsRead()">Mark All as Read</button><button class="outline" onclick="loadNotifications()">Refresh</button></div>
- <div id="notificationList">Loading notifications...</div>
-</section>
-
-<section id="publicProfile" class="hidden">
- <button class="outline" onclick="showMembers()">← Back to Members</button>
- <div class="card" style="text-align:center;margin-top:20px">
-  <img id="publicAvatar" class="public-avatar" src="https://placehold.co/120x120/25272d/d6ad55?text=Member" alt="Member profile photo">
-  <h2 id="publicDisplayName" class="gold-text">Member Profile</h2>
-  <p id="publicUsername" class="small"></p>
-  <p id="publicBio">Loading profile...</p>
-  <h2 id="publicPoints">0 Points</h2>
-  <div id="publicBadge"></div>
-  <div id="publicFollowArea" style="margin-top:20px">
-   <button class="gold" id="followButton" onclick="toggleFollow()">Follow Member</button>
-   <div class="follow-stats">
-    <button class="follow-stat" id="followersButton" onclick="loadFollowList('followers')">0 Followers</button>
-    <button class="follow-stat" id="followingButton" onclick="loadFollowList('following')">0 Following</button>
-   </div>
-   <div id="followMessage" class="small" style="margin-top:8px"></div>
-   <div id="followList" class="follow-list hidden"></div>
-  </div>
-  <div class="actions" style="justify-content:center">
-   <button class="report-button" id="reportMemberButton" onclick="openReportModal('member',viewedMemberId)">⚑ Report Member</button>
-  </div>
- </div>
- <h2 class="section-title">Questions Posted</h2><div id="publicQuestions">Loading questions...</div>
- <h2 class="section-title">Solutions Shared</h2><div id="publicAnswers">Loading solutions...</div>
-</section>
-
-<section id="ask" class="hidden">
- <div class="form-box">
-  <h2 class="section-title">Ask the Community</h2>
-  <p class="small">Describe your problem clearly so people can help.</p>
-  <form onsubmit="submitQuestion(event)">
-   <input id="questionTitle" placeholder="Question title" maxlength="180" required>
-   <select id="questionCategory" required><option value="">Choose a category</option></select>
-   <textarea id="questionDescription" placeholder="Explain your problem..." required></textarea>
-   <button class="gold" type="submit">Publish Question</button>
-  </form>
-  <div id="askMessage"></div>
- </div>
-</section>
-
-<section id="auth" class="hidden">
- <div class="form-box">
-  <h2 class="section-title" id="authTitle">Join SOLVEME</h2>
-  <p class="small">Create an account to ask questions and share solutions.</p>
-  <input id="authEmail" type="email" placeholder="Email address" required>
-  <input id="authPassword" type="password" placeholder="Password (minimum 6 characters)" required>
-  <div class="actions"><button class="gold" onclick="signup()">Create Account</button><button class="outline" onclick="login()">Login</button></div>
-  <div id="authMessage" class="notice hidden"></div>
- </div>
-</section>
-
-<section id="details" class="hidden">
- <button class="outline" onclick="showQuestions()">← Back to questions</button>
- <div id="questionDetails"></div>
- <h3 class="section-title">Share Your Solution</h3>
- <textarea id="answerText" placeholder="Write a helpful solution..."></textarea>
- <button class="gold" onclick="submitAnswer()">Submit Solution</button>
- <div id="answerMessage"></div>
- <h3 class="section-title">Community Solutions</h3>
- <div id="answersList">Loading...</div>
-</section>
-
-<section id="account" class="hidden">
- <h2 class="section-title">My SOLVEME Profile</h2>
- <div id="accountDetails"></div>
- <div class="card">
-  <h3 class="gold-text">Edit Your Profile</h3>
-  <div style="text-align:center;margin:20px 0"><img id="profilePreview" src="https://placehold.co/120x120/25272d/d6ad55?text=Photo" alt="Profile photo" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:3px solid #d6ad55"></div>
-  <label>Username</label><input id="profileUsername" maxlength="40" placeholder="Your username">
-  <label>Display Name</label><input id="profileDisplayName" maxlength="80" placeholder="Your display name">
-  <label>About Me</label><textarea id="profileBio" maxlength="500" placeholder="Tell the community about yourself..."></textarea>
-  <label>Profile Photo URL (optional)</label><input id="profileAvatar" type="url" placeholder="https://example.com/photo.jpg">
-  <button class="gold" onclick="saveProfile()">Save Profile</button>
-  <div id="profileMessage"></div>
- </div>
- <div class="card"><h3 class="gold-text">My Reputation</h3><h2 id="profilePoints">0 Points</h2><div id="profileBadge"></div></div>
- <h2 class="section-title">My Questions</h2><div id="myQuestions">Loading...</div>
- <h2 class="section-title">My Answers</h2><div id="myAnswers">Loading...</div>
-</section>
-
-<!-- REPORT FORM -->
-<div id="reportModal" class="report-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
- <div class="report-modal">
-  <h2 id="reportModalTitle">Report Content</h2>
-  <p id="reportModalDescription">Tell us why you are reporting this content. Reports are private and sent to the SOLVEME moderation system.</p>
-  <form id="reportForm" onsubmit="submitContentReport(event)">
-   <label for="reportReason">Reason for report</label>
-   <select id="reportReason" required>
-    <option value="">Choose a reason</option>
-    <option value="spam">Spam or unwanted promotion</option>
-    <option value="harassment">Harassment or bullying</option>
-    <option value="inappropriate">Inappropriate content</option>
-    <option value="misinformation">Misleading or harmful information</option>
-    <option value="scam">Scam or fraudulent activity</option>
-    <option value="other">Other concern</option>
-   </select>
-   <label for="reportDetails">Additional details (optional)</label>
-   <textarea id="reportDetails" maxlength="1000" placeholder="Explain your concern (maximum 1000 characters)..."></textarea>
-   <div class="report-modal-actions">
-    <button class="gold" id="submitReportButton" type="submit">Submit Report</button>
-    <button class="outline" type="button" onclick="closeReportModal()">Cancel</button>
-   </div>
-   <div id="reportStatus" class="report-status" aria-live="polite"></div>
-  </form>
- </div>
-</div>
-</main>
-<footer>
- <div class="logo">SOLVEME.</div>
- <p>Find Solutions. Share Knowledge. Build Opportunities.</p>
- <p class="small">© 2026 SOLVEME. All rights reserved.</p>
-</footer>
-
-<script>
-const SUPABASE_URL="https://qdmfvubistiidmafbwfo.supabase.co";
-const SUPABASE_KEY="sb_publishable_7zmoXrLOGJPoZPmX8LzdBw_Q8zx-_pX";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-let currentUser=null,selectedQuestion=null,allQuestions=[],allCategories=[];
-let viewedMemberId=null,isFollowingMember=false;
-let memberSearchTimer=null,savedQuestionIds=new Set();
-let isSolvemeAdmin=false;
-
-/* REPORTING FEATURE */
-let reportTargetType=null,reportTargetId=null;
-
-function openReportModal(type,id){
- if(!currentUser){alert("Please log in before submitting a report.");showAuth();return}
- if(!["question","answer","member"].includes(type)||!id){alert("This content could not be identified for reporting.");return}
- if(type==="member"&&String(id)===String(currentUser.id)){alert("You cannot report your own member profile.");return}
- reportTargetType=type;reportTargetId=String(id);
- const labels={question:"Report Question",answer:"Report Solution",member:"Report Member"};
- document.getElementById("reportModalTitle").textContent=labels[type];
- document.getElementById("reportModalDescription").textContent="Choose the reason for your report. Your report is private and will be stored securely for moderation.";
- document.getElementById("reportReason").value="";
- document.getElementById("reportDetails").value="";
- document.getElementById("reportStatus").textContent="";
- document.getElementById("submitReportButton").disabled=false;
- document.getElementById("submitReportButton").textContent="Submit Report";
- document.getElementById("reportModal").classList.remove("hidden");
- document.body.style.overflow="hidden";
+    el.innerHTML = data.map((m, i) => `
+        <article class="card member-search-card">
+            <h3 class="gold-text">#${i + 1}</h3>
+            <img class="member-search-avatar"
+                 src="${safe(m.avatar_url || "https://placehold.co/80x80/25272d/d6ad55?text=Member")}"
+                 alt="Member">
+            <div class="member-search-info">
+                <h3>${safe(m.display_name || m.username || "SOLVEME Member")}</h3>
+                <div class="meta">@${safe(m.username || "member")}</div>
+                <strong class="gold-text">${Number(m.reputation_points) || 0} points</strong>
+            </div>
+            <button class="gold" type="button"
+                onclick="openMemberProfile('${safe(m.id)}')">View Profile</button>
+        </article>
+    `).join("");
 }
-function closeReportModal(){
- document.getElementById("reportModal").classList.add("hidden");
- document.body.style.overflow="";
- reportTargetType=null;reportTargetId=null;
+
+
+/* DASHBOARD */
+async function showDashboard() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    showSection("dashboard");
+    await loadDashboard();
 }
-async function submitContentReport(event){
- event.preventDefault();
- if(!currentUser){alert("Please log in before submitting a report.");closeReportModal();showAuth();return}
- if(!reportTargetType||!reportTargetId){document.getElementById("reportStatus").textContent="The report target is missing. Please close this form and try again.";return}
- const reason=document.getElementById("reportReason").value;
- const details=document.getElementById("reportDetails").value.trim();
- const button=document.getElementById("submitReportButton"),status=document.getElementById("reportStatus");
- if(!reason){status.textContent="Please choose a reason for your report.";return}
- if(details.length>1000){status.textContent="Your additional details must be 1000 characters or fewer.";return}
- button.disabled=true;button.textContent="Submitting...";status.textContent="Submitting your report securely...";
- const {error}=await db.from("content_reports").insert({
-  reporter_id:currentUser.id,target_type:reportTargetType,target_id:reportTargetId,reason,details:details||null
- });
- if(error){
-  button.disabled=false;button.textContent="Submit Report";
-  if(error.code==="23505"){status.textContent="You have already reported this item. Thank you for helping keep SOLVEME safe.";return}
-  console.error("Report submission error:",error);
-  status.textContent="Your report could not be submitted: "+error.message;return;
- }
- status.textContent="Thank you. Your report has been submitted successfully.";
- button.textContent="Report Submitted";
- setTimeout(closeReportModal,1600);
+
+async function loadDashboard() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    const userId = currentUser.id;
+
+    document.getElementById("dashboardGreeting").textContent =
+        "Welcome to your SOLVEME dashboard!";
+
+    const [profile, questions, answers, accepted, followers] = await Promise.all([
+        db.from("profiles").select("*").eq("id", userId).maybeSingle(),
+        db.from("questions").select("id", { count: "exact", head: true }).eq("user_id", userId),
+        db.from("answers").select("id", { count: "exact", head: true }).eq("user_id", userId),
+        db.from("answers").select("id", { count: "exact", head: true })
+            .eq("user_id", userId).eq("is_accepted", true),
+        db.from("follows").select("follower_id", { count: "exact", head: true })
+            .eq("following_id", userId)
+    ]);
+
+    document.getElementById("dashQuestions").textContent = questions.count ?? 0;
+    document.getElementById("dashAnswers").textContent = answers.count ?? 0;
+    document.getElementById("dashAccepted").textContent = accepted.count ?? 0;
+    document.getElementById("dashFollowers").textContent = followers.count ?? 0;
+
+    const points = Number(profile.data?.reputation_points) || 0;
+
+    document.getElementById("dashPoints").textContent = points;
+    document.getElementById("dashboardBadge").innerHTML = getReputationBadge(points);
+
+    await loadDashboardActivity();
+    await loadSavedQuestions();
 }
-document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&!document.getElementById("reportModal").classList.contains("hidden"))closeReportModal();
+
+async function loadDashboardActivity() {
+    const el = document.getElementById("dashboardActivity");
+
+    if (!currentUser) return;
+
+    const [questions, answers] = await Promise.all([
+        db.from("questions").select("id,title,created_at")
+            .eq("user_id", currentUser.id)
+            .order("created_at", { ascending: false }).limit(5),
+
+        db.from("answers").select("id,body,question_id,created_at")
+            .eq("user_id", currentUser.id)
+            .order("created_at", { ascending: false }).limit(5)
+    ]);
+
+    const events = [];
+
+    (questions.data || []).forEach(q => events.push({
+        type: "Question posted",
+        text: q.title,
+        date: q.created_at,
+        id: q.id
+    }));
+
+    (answers.data || []).forEach(a => events.push({
+        type: "Solution shared",
+        text: a.body,
+        date: a.created_at,
+        id: a.question_id
+    }));
+
+    events.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    if (!events.length) {
+        el.innerHTML = '<div class="card">Your recent questions and solutions will appear here.</div>';
+        return;
+    }
+
+    el.innerHTML = events.slice(0, 8).map(e => `
+        <article class="dashboard-activity">
+            <div class="meta">${safe(e.type)} · ${safe(new Date(e.date).toLocaleString())}</div>
+            <p>${safe(e.text || "")}</p>
+            <button class="outline" type="button"
+                onclick="openQuestionById('${safe(e.id)}')">View Discussion</button>
+        </article>
+    `).join("");
+}
+
+
+/* NOTIFICATIONS */
+function showNotifications() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    showSection("notifications");
+    loadNotifications();
+}
+
+async function updateNotificationCount() {
+    if (!currentUser) return;
+
+    const { count, error } = await db.from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", currentUser.id)
+        .eq("is_read", false);
+
+    if (error) {
+        console.error("Notification count:", error.message);
+        return;
+    }
+
+    const countEl = document.getElementById("notificationCount");
+    countEl.textContent = count ? count : "";
+}
+
+async function loadNotifications() {
+    const el = document.getElementById("notificationList");
+
+    if (!currentUser) {
+        el.innerHTML = '<div class="card">Please log in to view notifications.</div>';
+        return;
+    }
+
+    el.innerHTML = '<div class="card">Loading notifications...</div>';
+
+    const { data, error } = await db.from("notifications")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+    if (error) {
+        el.innerHTML = '<div class="card">Could not load notifications: ' +
+            safe(error.message) + '</div>';
+        return;
+    }
+
+    if (!data?.length) {
+        el.innerHTML = '<div class="card">You have no notifications yet.</div>';
+        await updateNotificationCount();
+        return;
+    }
+
+    el.innerHTML = data.map(n => `
+        <article class="notification ${n.is_read ? "" : "unread"}">
+            <div class="meta">${safe(n.created_at ? new Date(n.created_at).toLocaleString() : "")}</div>
+            <p>${safe(n.message || "You have a new notification.")}</p>
+            <div class="notification-actions">
+                ${n.actor_id ? `
+                    <button class="outline" type="button"
+                        onclick="openMemberProfile('${safe(n.actor_id)}')">View Member</button>
+                ` : ""}
+                ${n.question_id ? `
+                    <button class="outline" type="button"
+                        onclick="openQuestionById('${safe(n.question_id)}')">View Discussion</button>
+                ` : ""}
+                ${!n.is_read ? `
+                    <button class="gold" type="button"
+                        onclick="markNotificationRead('${safe(n.id)}')">Mark as Read</button>
+                ` : ""}
+            </div>
+        </article>
+    `).join("");
+
+    await updateNotificationCount();
+}
+
+async function markNotificationRead(id) {
+    const { error } = await db.from("notifications")
+        .update({ is_read: true })
+        .eq("id", id)
+        .eq("user_id", currentUser.id);
+
+    if (error) {
+        alert("Could not update notification: " + error.message);
+        return;
+    }
+
+    await loadNotifications();
+}
+
+async function markAllNotificationsRead() {
+    if (!currentUser) return;
+
+    const { error } = await db.from("notifications")
+        .update({ is_read: true })
+        .eq("user_id", currentUser.id)
+        .eq("is_read", false);
+
+    if (error) {
+        alert("Could not mark notifications as read: " + error.message);
+        return;
+    }
+
+    await loadNotifications();
+}
+
+
+/* PUBLIC MEMBER PROFILES AND FOLLOWING */
+async function openMemberProfile(memberId) {
+    if (!memberId) return;
+
+    viewedMemberId = memberId;
+    showSection("publicProfile");
+
+    document.getElementById("publicDisplayName").textContent = "Loading profile...";
+    document.getElementById("publicBio").textContent = "Loading...";
+    document.getElementById("publicQuestions").innerHTML = "Loading questions...";
+    document.getElementById("publicAnswers").innerHTML = "Loading solutions...";
+    document.getElementById("followList").classList.add("hidden");
+
+    const { data: profile, error } = await db.from("profiles")
+        .select("*")
+        .eq("id", memberId)
+        .maybeSingle();
+
+    if (error || !profile) {
+        document.getElementById("publicDisplayName").textContent = "Member not found";
+        document.getElementById("publicBio").textContent = "This profile could not be loaded.";
+        return;
+    }
+
+    document.getElementById("publicAvatar").src =
+        profile.avatar_url || "https://placehold.co/120x120/25272d/d6ad55?text=Member";
+
+    document.getElementById("publicDisplayName").textContent =
+        profile.display_name || profile.username || "SOLVEME Member";
+
+    document.getElementById("publicUsername").textContent =
+        "@" + (profile.username || "member");
+
+    document.getElementById("publicBio").textContent = profile.bio || "No bio added yet.";
+
+    const points = Number(profile.reputation_points) || 0;
+
+    document.getElementById("publicPoints").textContent = points + " Points";
+    document.getElementById("publicBadge").innerHTML = getReputationBadge(points);
+
+    const isOwnProfile = currentUser && currentUser.id === memberId;
+
+    document.getElementById("publicFollowArea").classList.toggle("hidden", !!isOwnProfile);
+    document.getElementById("reportMemberButton").classList.toggle("hidden", !!isOwnProfile);
+
+    await updateFollowState();
+    await loadPublicFollowCounts();
+    await loadPublicMemberContent(memberId);
+}
+
+async function updateFollowState() {
+    const button = document.getElementById("followButton");
+
+    if (!currentUser || !viewedMemberId) {
+        isFollowingMember = false;
+        button.textContent = "Login to Follow";
+        button.disabled = false;
+        return;
+    }
+
+    const { data, error } = await db.from("follows")
+        .select("follower_id")
+        .eq("follower_id", currentUser.id)
+        .eq("following_id", viewedMemberId)
+        .maybeSingle();
+
+    isFollowingMember = !error && !!data;
+    button.textContent = isFollowingMember ? "Unfollow Member" : "Follow Member";
+    button.disabled = false;
+}
+
+async function loadPublicFollowCounts() {
+    if (!viewedMemberId) return;
+
+    const [followers, following] = await Promise.all([
+        db.from("follows").select("follower_id", { count: "exact", head: true })
+            .eq("following_id", viewedMemberId),
+
+        db.from("follows").select("following_id", { count: "exact", head: true })
+            .eq("follower_id", viewedMemberId)
+    ]);
+
+    document.getElementById("followersButton").textContent =
+        (followers.count ?? 0) + " Followers";
+
+    document.getElementById("followingButton").textContent =
+        (following.count ?? 0) + " Following";
+}
+
+async function toggleFollow() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    if (!viewedMemberId || viewedMemberId === currentUser.id) return;
+
+    const button = document.getElementById("followButton");
+    button.disabled = true;
+
+    let result;
+
+    if (isFollowingMember) {
+        result = await db.from("follows")
+            .delete()
+            .eq("follower_id", currentUser.id)
+            .eq("following_id", viewedMemberId);
+    } else {
+        result = await db.from("follows").insert({
+            follower_id: currentUser.id,
+            following_id: viewedMemberId
+        });
+    }
+
+    button.disabled = false;
+
+    if (result.error) {
+        alert("Could not update follow status: " + result.error.message);
+        return;
+    }
+
+    await updateFollowState();
+    await loadPublicFollowCounts();
+
+    document.getElementById("followMessage").textContent =
+        isFollowingMember
+            ? "You are now following this member."
+            : "You have unfollowed this member.";
+}
+
+async function loadFollowList(type) {
+    if (!viewedMemberId) return;
+
+    const el = document.getElementById("followList");
+    el.classList.remove("hidden");
+    el.innerHTML = '<div class="small">Loading members...</div>';
+
+    const column = type === "followers" ? "follower_id" : "following_id";
+    const targetColumn = type === "followers" ? "following_id" : "follower_id";
+
+    const { data, error } = await db.from("follows")
+        .select("follower_id,following_id")
+        .eq(targetColumn, viewedMemberId)
+        .limit(100);
+
+    if (error) {
+        el.innerHTML = '<div class="card">Could not load this list: ' +
+            safe(error.message) + '</div>';
+        return;
+    }
+
+    const ids = (data || []).map(row => row[column]).filter(Boolean);
+
+    if (!ids.length) {
+        el.innerHTML = '<div class="card">No members to display yet.</div>';
+        return;
+    }
+
+    const { data: members, error: profileError } = await db.from("profiles")
+        .select("id,username,display_name,avatar_url")
+        .in("id", ids);
+
+    if (profileError) {
+        el.innerHTML = '<div class="card">Could not load member profiles.</div>';
+        return;
+    }
+
+    el.innerHTML = (members || []).map(m => `
+        <div class="follow-member">
+            <img src="${safe(m.avatar_url || "https://placehold.co/50x50/25272d/d6ad55?text=Member")}" alt="Member">
+            <div class="follow-member-info">
+                <strong>${safe(m.display_name || m.username || "SOLVEME Member")}</strong>
+                <span>@${safe(m.username || "member")}</span>
+            </div>
+            <button class="outline" type="button"
+                onclick="openMemberProfile('${safe(m.id)}')">View</button>
+        </div>
+    `).join("");
+}
+
+async function loadPublicMemberContent(memberId) {
+    const [questions, answers] = await Promise.all([
+        db.from("questions").select("*")
+            .eq("user_id", memberId)
+            .order("created_at", { ascending: false }),
+
+        db.from("answers").select("*")
+            .eq("user_id", memberId)
+            .order("created_at", { ascending: false })
+    ]);
+
+    const qEl = document.getElementById("publicQuestions");
+    const aEl = document.getElementById("publicAnswers");
+
+    if (questions.error) {
+        qEl.textContent = "Could not load questions.";
+    } else if (!questions.data?.length) {
+        qEl.innerHTML = '<div class="card">No questions posted yet.</div>';
+    } else {
+        qEl.innerHTML = questions.data.map(q => `
+            <article class="card">
+                <h3>${safe(q.title)}</h3>
+                <p>${safe(q.description)}</p>
+                <button class="outline" type="button"
+                    onclick="openQuestionById('${safe(q.id)}')">View Discussion</button>
+            </article>
+        `).join("");
+    }
+
+    if (answers.error) {
+        aEl.textContent = "Could not load solutions.";
+    } else if (!answers.data?.length) {
+        aEl.innerHTML = '<div class="card">No solutions shared yet.</div>';
+    } else {
+        aEl.innerHTML = answers.data.map(a => `
+            <article class="card">
+                <p>${safe(a.body)}</p>
+                <div class="meta">${safe(a.created_at ? new Date(a.created_at).toLocaleDateString() : "")}</div>
+                <button class="outline" type="button"
+                    onclick="openQuestionById('${safe(a.question_id)}')">View Discussion</button>
+            </article>
+        `).join("");
+    }
+}
+
+
+/* ACCOUNT AND PROFILE EDITING */
+async function showAccount() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    showSection("account");
+    await loadAccount();
+}
+
+async function loadAccount() {
+    if (!currentUser) return;
+
+    const { data: profile, error } = await db.from("profiles")
+        .select("*")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+
+    if (error) {
+        document.getElementById("accountDetails").textContent =
+            "Could not load your profile.";
+        return;
+    }
+
+    if (!profile) return;
+
+    document.getElementById("profileUsername").value = profile.username || "";
+    document.getElementById("profileDisplayName").value = profile.display_name || "";
+    document.getElementById("profileBio").value = profile.bio || "";
+    document.getElementById("profileAvatar").value = profile.avatar_url || "";
+
+    document.getElementById("profilePreview").src =
+        profile.avatar_url || "https://placehold.co/120x120/25272d/d6ad55?text=Photo";
+
+    const points = Number(profile.reputation_points) || 0;
+
+    document.getElementById("profilePoints").textContent = points + " Points";
+    document.getElementById("profileBadge").innerHTML = getReputationBadge(points);
+
+    document.getElementById("accountDetails").innerHTML =
+        '<div class="notice">Signed in as ' +
+        safe(currentUser.email || "SOLVEME member") + '</div>';
+
+    await loadMyContent();
+}
+
+document.getElementById("profileAvatar").addEventListener("input", () => {
+    const value = document.getElementById("profileAvatar").value.trim();
+
+    if (value) {
+        document.getElementById("profilePreview").src = value;
+    }
 });
-document.getElementById("reportModal").addEventListener("click",event=>{
- if(event.target.id==="reportModal")closeReportModal();
+
+async function saveProfile() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    const username = document.getElementById("profileUsername").value.trim().toLowerCase();
+    const display_name = document.getElementById("profileDisplayName").value.trim();
+    const bio = document.getElementById("profileBio").value.trim();
+    const avatar_url = document.getElementById("profileAvatar").value.trim() || null;
+    const status = document.getElementById("profileMessage");
+
+    if (username && !/^[a-z0-9_]{3,40}$/.test(username)) {
+        status.textContent =
+            "Username must be 3–40 characters and use only letters, numbers or underscores.";
+        return;
+    }
+
+    status.textContent = "Saving profile...";
+
+    const { error } = await db.from("profiles").upsert({
+        id: currentUser.id,
+        username: username || null,
+        display_name: display_name || null,
+        bio,
+        avatar_url
+    }, { onConflict: "id" });
+
+    if (error) {
+        status.textContent = "Could not save profile: " + error.message;
+        return;
+    }
+
+    status.textContent = "Your profile has been saved successfully.";
+    await loadAccount();
+}
+
+async function loadMyContent() {
+    if (!currentUser) return;
+
+    const [questions, answers] = await Promise.all([
+        db.from("questions").select("*")
+            .eq("user_id", currentUser.id)
+            .order("created_at", { ascending: false }),
+
+        db.from("answers").select("*")
+            .eq("user_id", currentUser.id)
+            .order("created_at", { ascending: false })
+    ]);
+
+    const qEl = document.getElementById("myQuestions");
+    const aEl = document.getElementById("myAnswers");
+
+    if (questions.error) {
+        qEl.textContent = "Could not load your questions.";
+    } else if (!questions.data?.length) {
+        qEl.innerHTML = '<div class="card">You have not posted any questions yet.</div>';
+    } else {
+        qEl.innerHTML = questions.data.map(q => `
+            <article class="card">
+                <h3>${safe(q.title)}</h3>
+                <p>${safe(q.description)}</p>
+                <button class="outline" type="button"
+                    onclick="openQuestionById('${safe(q.id)}')">View Discussion</button>
+            </article>
+        `).join("");
+    }
+
+    if (answers.error) {
+        aEl.textContent = "Could not load your solutions.";
+    } else if (!answers.data?.length) {
+        aEl.innerHTML = '<div class="card">You have not shared any solutions yet.</div>';
+    } else {
+        aEl.innerHTML = answers.data.map(a => `
+            <article class="card">
+                <p>${safe(a.body)}</p>
+                <button class="outline" type="button"
+                    onclick="openQuestionById('${safe(a.question_id)}')">View Discussion</button>
+            </article>
+        `).join("");
+    }
+}
+
+
+/* AUTHENTICATION */
+async function signup() {
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+    const status = document.getElementById("authMessage");
+
+    if (!email || password.length < 6) {
+        status.textContent =
+            "Enter a valid email and a password with at least 6 characters.";
+        return;
+    }
+
+    status.classList.remove("hidden");
+    status.textContent = "Creating your account...";
+
+    const { data, error } = await db.auth.signUp({ email, password });
+
+    if (error) {
+        status.textContent = "Could not create account: " + error.message;
+        return;
+    }
+
+    if (data.user && !data.session) {
+        status.textContent =
+            "Account created. Please check your email to confirm your account, then log in.";
+        return;
+    }
+
+    status.textContent = "Your account has been created successfully.";
+    await updateAuth();
+    showHome();
+}
+
+async function login() {
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+    const status = document.getElementById("authMessage");
+
+    status.classList.remove("hidden");
+    status.textContent = "Logging in...";
+
+    const { error } = await db.auth.signInWithPassword({ email, password });
+
+    if (error) {
+        status.textContent = "Login failed: " + error.message;
+        return;
+    }
+
+    await updateAuth();
+    showHome();
+}
+
+async function logout() {
+    const { error } = await db.auth.signOut();
+
+    if (error) {
+        alert("Could not log out: " + error.message);
+        return;
+    }
+
+    currentUser = null;
+    savedQuestionIds = new Set();
+    isSolvemeAdmin = false;
+
+    await updateAuth();
+    showHome();
+}
+
+async function updateAuth() {
+    const { data } = await db.auth.getUser();
+    currentUser = data?.user || null;
+
+    document.getElementById("authButton").classList.toggle("hidden", !!currentUser);
+    document.getElementById("logoutButton").classList.toggle("hidden", !currentUser);
+    document.getElementById("dashboardButton").classList.toggle("hidden", !currentUser);
+    document.getElementById("notificationsButton").classList.toggle("hidden", !currentUser);
+
+    if (currentUser) {
+        await loadSavedQuestionIds();
+        await updateNotificationCount();
+        await checkAdminAccess();
+    } else {
+        savedQuestionIds = new Set();
+        updateSaveButtons();
+        await checkAdminAccess();
+    }
+}
+
+
+/* CATEGORIES AND QUESTIONS */
+async function loadCategories() {
+    const { data, error } = await db.from("categories")
+        .select("*")
+        .order("name");
+
+    if (error) {
+        document.getElementById("categories").textContent = "Could not load categories.";
+        console.error(error);
+        return;
+    }
+
+    allCategories = data || [];
+
+    const categoryOptions =
+        '<option value="">All categories</option>' +
+        allCategories.map(c =>
+            `<option value="${safe(c.id)}">${safe(c.name)}</option>`
+        ).join("");
+
+    document.getElementById("exploreCategory").innerHTML = categoryOptions;
+
+    document.getElementById("questionCategory").innerHTML =
+        '<option value="">Choose a category</option>' +
+        allCategories.map(c =>
+            `<option value="${safe(c.id)}">${safe(c.name)}</option>`
+        ).join("");
+
+    const chips = allCategories.map(c => `
+        <button class="chip" type="button"
+            data-category-chip="${safe(c.id)}"
+            onclick="filterCategory('${safe(c.id)}')">${safe(c.name)}</button>
+    `).join("");
+
+    document.getElementById("categories").innerHTML = chips;
+    document.getElementById("exploreCategories").innerHTML = chips;
+}
+
+async function loadQuestions() {
+    const el = document.getElementById("homeQuestions");
+    el.innerHTML = "Loading questions...";
+
+    const { data, error } = await db.from("questions")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+    if (error) {
+        el.innerHTML = '<div class="card">Could not load questions: ' +
+            safe(error.message) + '</div>';
+
+        document.getElementById("allQuestions").innerHTML = el.innerHTML;
+        return;
+    }
+
+    allQuestions = data || [];
+
+    renderQuestionList(allQuestions.slice(0, 10), "homeQuestions");
+    applyQuestionFilters();
+}
+
+function renderQuestionList(questions, targetId) {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+
+    if (!questions?.length) {
+        el.innerHTML =
+            '<div class="card">No questions found. Be the first to ask the community!</div>';
+        return;
+    }
+
+    el.innerHTML = questions.map(q => {
+        const category = allCategories.find(
+            c => String(c.id) === String(q.category_id)
+        );
+
+        return `
+            <article class="card">
+                <h3>${safe(q.title)}</h3>
+                <p>${safe(q.description)}</p>
+                <div class="meta">
+                    ${safe(category?.name || "Community")} ·
+                    ${safe(q.created_at ? new Date(q.created_at).toLocaleDateString() : "")} ·
+                    ${safe(q.status || "Open")}
+                </div>
+                <div class="actions">
+                    <button class="gold" type="button"
+                        onclick="openQuestionById('${safe(q.id)}')">View Solutions</button>
+
+                    <button class="save-button" type="button"
+                        data-save-question="${safe(q.id)}"
+                        onclick="toggleSavedQuestion('${safe(q.id)}')">☆ Save Question</button>
+
+                    <button class="report-button" type="button"
+                        onclick="openReportModal('question','${safe(q.id)}')">⚑ Report Question</button>
+                </div>
+            </article>
+        `;
+    }).join("");
+
+    updateSaveButtons();
+}
+
+
+/* QUESTION DETAILS AND SOLUTIONS */
+async function openQuestionById(questionId) {
+    if (!questionId) return;
+
+    selectedQuestion = questionId;
+    showSection("details");
+
+    document.getElementById("questionDetails").innerHTML =
+        '<div class="card">Loading question...</div>';
+
+    document.getElementById("answersList").innerHTML = "Loading solutions...";
+
+    const { data: question, error } = await db.from("questions")
+        .select("*")
+        .eq("id", questionId)
+        .maybeSingle();
+
+    if (error || !question) {
+        document.getElementById("questionDetails").innerHTML =
+            '<div class="card">This question could not be found.</div>';
+        return;
+    }
+
+    const category = allCategories.find(
+        c => String(c.id) === String(question.category_id)
+    );
+
+    const { data: owner } = await db.from("profiles")
+        .select("id,username,display_name")
+        .eq("id", question.user_id)
+        .maybeSingle();
+
+    document.getElementById("questionDetails").innerHTML = `
+        <article class="card">
+            <h2 class="gold-text">${safe(question.title)}</h2>
+            <p>${safe(question.description)}</p>
+
+            <div class="meta">
+                ${safe(category?.name || "Community")} ·
+                ${safe(question.created_at ? new Date(question.created_at).toLocaleString() : "")}
+            </div>
+
+            <p>
+                Asked by:
+                ${owner ? `
+                    <button class="member-name" type="button"
+                        onclick="openMemberProfile('${safe(owner.id)}')">
+                        ${safe(owner.display_name || owner.username || "SOLVEME Member")}
+                    </button>
+                ` : "SOLVEME Member"}
+            </p>
+
+            <div class="actions">
+                <button class="save-button" type="button"
+                    data-save-question="${safe(question.id)}"
+                    onclick="toggleSavedQuestion('${safe(question.id)}')">☆ Save Question</button>
+
+                <button class="report-button" type="button"
+                    onclick="openReportModal('question','${safe(question.id)}')">⚑ Report Question</button>
+            </div>
+        </article>
+    `;
+
+    updateSaveButtons();
+    await loadAnswers(questionId);
+}
+
+async function loadAnswers(questionId) {
+    const el = document.getElementById("answersList");
+
+    const { data, error } = await db.from("answers")
+        .select("*")
+        .eq("question_id", questionId)
+        .order("created_at", { ascending: true });
+
+    if (error) {
+        el.innerHTML = '<div class="card">Could not load solutions: ' +
+            safe(error.message) + '</div>';
+        return;
+    }
+
+    if (!data?.length) {
+        el.innerHTML =
+            '<div class="card">No solutions yet. Be the first to help!</div>';
+        return;
+    }
+
+    const ids = [...new Set(data.map(a => a.user_id).filter(Boolean))];
+    let profiles = [];
+
+    if (ids.length) {
+        const result = await db.from("profiles")
+            .select("id,username,display_name")
+            .in("id", ids);
+
+        if (!result.error) {
+            profiles = result.data || [];
+        }
+    }
+
+    const { data: question } = await db.from("questions")
+        .select("user_id")
+        .eq("id", questionId)
+        .maybeSingle();
+
+    el.innerHTML = data.map(a => {
+        const owner = profiles.find(p => p.id === a.user_id);
+        const accepted = !!a.is_accepted;
+        const isQuestionOwner = currentUser &&
+            question?.user_id === currentUser.id;
+        const isOwnAnswer = currentUser &&
+            currentUser.id === a.user_id;
+
+        return `
+            <article class="card">
+                ${accepted ? '<span class="badge gold-text">🏆 Accepted Solution</span>' : ""}
+
+                <p>${safe(a.body)}</p>
+
+                <div class="meta">
+                    Shared by
+                    ${owner ? `
+                        <button class="member-name" type="button"
+                            onclick="openMemberProfile('${safe(owner.id)}')">
+                            ${safe(owner.display_name || owner.username || "SOLVEME Member")}
+                        </button>
+                    ` : "SOLVEME Member"}
+                    · ${safe(a.created_at ? new Date(a.created_at).toLocaleString() : "")}
+                </div>
+
+                <div class="actions">
+                    ${currentUser && !isOwnAnswer ? `
+                        <button class="outline" type="button"
+                            onclick="vote('${safe(a.id)}')">👍 Helpful</button>
+                    ` : ""}
+
+                    ${isOwnAnswer ? '<span class="small">Your solution</span>' : ""}
+
+                    ${currentUser ? `
+                        <button class="report-button" type="button"
+                            onclick="openReportModal('answer','${safe(a.id)}')">⚑ Report Solution</button>
+                    ` : ""}
+
+                    ${isQuestionOwner && !isOwnAnswer && !accepted ? `
+                        <button class="gold" type="button"
+                            onclick="acceptAnswer('${safe(a.id)}','${safe(questionId)}')">Accept Solution</button>
+                    ` : ""}
+                </div>
+            </article>
+        `;
+    }).join("");
+}
+
+async function submitQuestion(event) {
+    event.preventDefault();
+
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    const title = document.getElementById("questionTitle").value.trim();
+    const category_id = document.getElementById("questionCategory").value;
+    const description = document.getElementById("questionDescription").value.trim();
+    const status = document.getElementById("askMessage");
+
+    if (!title || !category_id || !description) {
+        status.textContent = "Please complete all question fields.";
+        return;
+    }
+
+    status.textContent = "Publishing your question...";
+
+    const { data, error } = await db.from("questions").insert({
+        title,
+        category_id,
+        description,
+        user_id: currentUser.id,
+        status: "open"
+    }).select().single();
+
+    if (error) {
+        status.textContent = "Could not publish your question: " + error.message;
+        return;
+    }
+
+    document.getElementById("questionTitle").value = "";
+    document.getElementById("questionCategory").value = "";
+    document.getElementById("questionDescription").value = "";
+
+    status.textContent = "Your question has been published successfully.";
+
+    await loadQuestions();
+
+    if (data?.id) {
+        await openQuestionById(data.id);
+    }
+}
+
+async function submitAnswer() {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    if (!selectedQuestion) {
+        alert("Please select a question first.");
+        return;
+    }
+
+    const body = document.getElementById("answerText").value.trim();
+    const status = document.getElementById("answerMessage");
+
+    if (!body) {
+        status.textContent = "Please write your solution first.";
+        return;
+    }
+
+    status.textContent = "Submitting your solution...";
+
+    const { error } = await db.from("answers").insert({
+        question_id: selectedQuestion,
+        user_id: currentUser.id,
+        body,
+        is_accepted: false
+    });
+
+    if (error) {
+        status.textContent = "Could not submit your solution: " + error.message;
+        return;
+    }
+
+    document.getElementById("answerText").value = "";
+    status.textContent = "Your solution has been shared successfully.";
+
+    await loadAnswers(selectedQuestion);
+}
+
+async function acceptAnswer(answerId, questionId) {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    const { data: question, error: questionError } = await db.from("questions")
+        .select("user_id")
+        .eq("id", questionId)
+        .maybeSingle();
+
+    if (questionError || !question) {
+        alert("Could not verify the question owner.");
+        return;
+    }
+
+    if (question.user_id !== currentUser.id) {
+        alert("Only the person who asked the question can accept a solution.");
+        return;
+    }
+
+    const { error } = await db.rpc("accept_answer", {
+        answer_id: answerId
+    });
+
+    if (error) {
+        alert("Could not accept this solution: " + error.message);
+        return;
+    }
+
+    alert("Solution accepted successfully!");
+
+    await loadAnswers(questionId);
+    await loadQuestions();
+}
+
+
+/* VOTING */
+async function vote(answerId) {
+    if (!currentUser) {
+        showAuth();
+        return;
+    }
+
+    const { error } = await db.rpc("vote_answer", {
+        answer_id: answerId
+    });
+
+    if (error) {
+        alert("Could not record your vote: " + error.message);
+        return;
+    }
+
+    alert("Thank you for supporting this solution!");
+}
+
+
+/* AUTH SESSION */
+db.auth.onAuthStateChange((event, session) => {
+    currentUser = session?.user || null;
+
+    document.getElementById("authButton").classList.toggle("hidden", !!currentUser);
+    document.getElementById("logoutButton").classList.toggle("hidden", !currentUser);
+    document.getElementById("dashboardButton").classList.toggle("hidden", !currentUser);
+    document.getElementById("notificationsButton").classList.toggle("hidden", !currentUser);
+
+    if (currentUser) {
+        loadSavedQuestionIds();
+        updateNotificationCount();
+        checkAdminAccess();
+    } else {
+        savedQuestionIds = new Set();
+        isSolvemeAdmin = false;
+        updateSaveButtons();
+        checkAdminAccess();
+    }
 });
 
-function safe(value){
- return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-}
-function getReputationBadge(points){
- const score=Number(points)||0;
- if(score>=250)return '<span class="badge" style="color:#d6ad55;border:1px solid #d6ad55">🥇 Gold Member</span>';
- if(score>=100)return '<span class="badge" style="color:#c0c0c0;border:1px solid #c0c0c0">🥈 Silver Member</span>';
- if(score>=50)return '<span class="badge" style="color:#cd7f32;border:1px solid #cd7f32">🥉 Bronze Member</span>';
- return '<span class="badge">New Member</span>';
-}
-function message(id,text){
- const el=document.getElementById(id);if(!el)return;
- el.textContent=text;el.classList.remove("hidden");
-}
-function showSection(id){
- ["home","explore","members","activityFeed","leaderboard","dashboard","adminDashboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
-  document.getElementById(s).classList.toggle("hidden",s!==id);
- });
- window.scrollTo(0,0);
-}
-function showHome(){showSection("home")}
-function showQuestions(){showSection("explore");applyQuestionFilters()}
-function showAsk(){if(!currentUser){showAuth();return}showSection("ask")}
-function showAuth(){showSection("auth")}
 
-/* ADMIN MODERATION DASHBOARD */
-async function checkAdminAccess(){
- const button=document.getElementById("adminButton");
- if(!currentUser){isSolvemeAdmin=false;button.classList.add("hidden");return false}
- const {data,error}=await db.from("admin_users").select("user_id").eq("user_id",currentUser.id).maybeSingle();
- isSolvemeAdmin=!error&&!!data;
- button.classList.toggle("hidden",!isSolvemeAdmin);
- if(error)console.error("Admin access check:",error.message);
- return isSolvemeAdmin;
-}
-async function showAdminDashboard(){
- if(!currentUser){showAuth();return}
- if(!await checkAdminAccess()){alert("You do not have administrator access.");showHome();return}
- showSection("adminDashboard");
- await loadAdminReports();
-}
-async function loadAdminReports(){
- const status=document.getElementById("adminReportStatus");
- const list=document.getElementById("adminReportsList");
- if(!currentUser||!await checkAdminAccess()){
-  status.textContent="Administrator access denied.";list.innerHTML="";return;
- }
- status.textContent="Loading submitted reports...";
- list.innerHTML='<div class="card">Loading reports...</div>';
- const {data,error}=await db.from("content_reports")
-  .select("id,reporter_id,target_type,target_id,reason,details,status,created_at")
-  .order("created_at",{ascending:false});
- if(error){
-  status.textContent="Could not load reports: "+error.message;
-  list.innerHTML='<div class="card">Please check the admin permissions in Supabase.</div>';
-  console.error("Admin report loading error:",error);return;
- }
- if(!data?.length){
-  status.textContent="Administrator access confirmed. No reports have been submitted.";
-  list.innerHTML='<div class="card">There are currently no reports.</div>';return;
- }
- status.textContent="Administrator access confirmed. Total reports: "+data.length;
- list.innerHTML=data.map(r=>`
-  <article class="admin-report-card">
-   <h3>${safe(r.target_type.toUpperCase())} REPORT</h3>
-   <div class="admin-report-meta">Submitted: ${safe(new Date(r.created_at).toLocaleString())}</div>
-   <p><strong>Reason:</strong> ${safe(r.reason)}</p>
-   <p><strong>Details:</strong> ${safe(r.details||"No additional details provided.")}</p>
-   <p><strong>Target ID:</strong> ${safe(r.target_id)}</p>
-   <p><strong>Reporter ID:</strong> ${safe(r.reporter_id)}</p>
-   <p><strong>Status:</strong> <span class="gold-text">${safe(r.status)}</span></p>
-   <label for="reportStatus-${safe(r.id)}">Update report status</label>
-   <select class="admin-status-select" id="reportStatus-${safe(r.id)}">
-    <option value="pending" ${r.status==="pending"?"selected":""}>Pending</option>
-    <option value="reviewed" ${r.status==="reviewed"?"selected":""}>Reviewed</option>
-    <option value="resolved" ${r.status==="resolved"?"selected":""}>Resolved</option>
-    <option value="dismissed" ${r.status==="dismissed"?"selected":""}>Dismissed</option>
-   </select>
-   <div class="admin-report-actions">
-    <button class="gold" type="button" onclick="updateAdminReport('${safe(r.id)}')">Save Status</button>
-   </div>
-  </article>
- `).join("");
-}
-async function updateAdminReport(reportId){
- if(!currentUser||!await checkAdminAccess()){alert("Administrator access denied.");return}
- const select=document.getElementById("reportStatus-"+reportId);
- if(!select)return;
- const newStatus=select.value;
- if(!["pending","reviewed","resolved","dismissed"].includes(newStatus)){alert("Invalid report status.");return}
- const {error}=await db.from("content_reports").update({status:newStatus}).eq("id",reportId);
- if(error){alert("Could not update report: "+error.message);console.error(error);return}
- await loadAdminReports();
+/* START SOLVEME */
+async function start() {
+    await updateAuth();
+    await loadCategories();
+    await loadQuestions();
 }
 
-/* SAVED QUESTIONS */
-async function loadSavedQuestionIds(){
- if(!currentUser){savedQuestionIds=new Set();updateSaveButtons();return}
- const {data,error}=await db.from("saved_questions").select("question_id").eq("user_id",currentUser.id);
- if(error){console.error("Could not load saved question IDs:",error.message);return}
- savedQuestionIds=new Set((data||[]).map(item=>String(item.question_id)));
- updateSaveButtons();
-}
-function updateSaveButtons(){
- document.querySelectorAll("[data-save-question]").forEach(button=>{
-  const isSaved=savedQuestionIds.has(String(button.dataset.saveQuestion));
-  button.textContent=isSaved?"★ Saved — Remove":"☆ Save Question";
-  button.classList.toggle("is-saved",isSaved);
- });
-}
-async function toggleSavedQuestion(questionId){
- if(!currentUser){alert("Please log in to save questions.");showAuth();return}
- if(!questionId)return;
- questionId=String(questionId);
- const buttons=[...document.querySelectorAll("[data-save-question]")].filter(b=>String(b.dataset.saveQuestion)===questionId);
- buttons.forEach(b=>b.disabled=true);
- const isSaved=savedQuestionIds.has(questionId);
- const result=isSaved
-  ?await db.from("saved_questions").delete().eq("user_id",currentUser.id).eq("question_id",questionId)
-  :await db.from("saved_questions").insert({user_id:currentUser.id,question_id:questionId});
- buttons.forEach(b=>b.disabled=false);
- if(result.error){console.error("Bookmark error:",result.error);alert("Could not update your saved questions: "+result.error.message);return}
- if(isSaved)savedQuestionIds.delete(questionId);else savedQuestionIds.add(questionId);
- updateSaveButtons();
- if(!document.getElementById("dashboard").classList.contains("hidden"))await loadSavedQuestions();
-}
-async function loadSavedQuestions(){
- const el=document.getElementById("savedQuestionsList");
- if(!currentUser){el.innerHTML='<div class="card">Please log in to view your saved questions.</div>';return}
- el.innerHTML='<div class="card">Loading your saved questions...</div>';
- const {data:savedRows,error:savedError}=await db.from("saved_questions").select("question_id,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
- if(savedError){el.innerHTML='<div class="card">Could not load saved questions: '+safe(savedError.message)+'</div>';return}
- if(!savedRows?.length){el.innerHTML='<div class="card">You have not saved any questions yet. Visit Explore and select "☆ Save Question" on a question you want to revisit.</div>';return}
- const ids=savedRows.map(r=>r.question_id);
- const {data:questions,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at").in("id",ids);
- if(error){el.innerHTML='<div class="card">Could not load bookmarked questions: '+safe(error.message)+'</div>';return}
- const map=new Map((questions||[]).map(q=>[String(q.id),q]));
- const ordered=ids.map(id=>map.get(String(id))).filter(Boolean);
- if(!ordered.length){el.innerHTML='<div class="card">Your saved questions are no longer available.</div>';return}
- el.innerHTML=ordered.map(q=>{
-  const cat=allCategories.find(c=>String(c.id)===String(q.category_id));
-  return `<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
-   <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
-   <div class="saved-question-actions">
-    <button class="gold" type="button" data-saved-open="${safe(q.id)}">View Solutions</button>
-    <button class="outline" type="button" data-saved-remove="${safe(q.id)}">Remove Saved Question</button>
-    <button class="report-button" type="button" onclick="openReportModal('question','${safe(q.id)}')">⚑ Report Question</button>
-   </div></article>`;
- }).join("");
- el.querySelectorAll("[data-saved-open]").forEach(b=>b.addEventListener("click",()=>openQuestionById(b.dataset.savedOpen)));
- el.querySelectorAll("[data-saved-remove]").forEach(b=>b.addEventListener("click",()=>toggleSavedQuestion(b.dataset.savedRemove)));
-}
+start();
 
-/* SEARCH AND CATEGORY FILTERING */
-function applyQuestionFilters(){
- const term=(document.getElementById("exploreSearch")?.value||"").trim().toLowerCase();
- const category=document.getElementById("exploreCategory")?.value||"";
- const sort=document.getElementById("exploreSort")?.value||"newest";
- let results=allQuestions.filter(q=>{
-  const cat=allCategories.find(c=>String(c.id)===String(q.category_id));
-  const searchable=[q.title,q.description,cat?.name||""].join(" ").toLowerCase();
-  return (!term||searchable.includes(term))&&(!category||String(q.category_id)===String(category));
- });
- if(sort==="oldest")results.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
- else if(sort==="title")results.sort((a,b)=>String(a.title||"").localeCompare(String(b.title||"")));
- else results.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
- document.getElementById("filterSummary").textContent=`Showing ${results.length} of ${allQuestions.length} questions`;
- renderQuestionList(results,"allQuestions");updateCategoryChips();
-}
-function clearQuestionFilters(){
- document.getElementById("exploreSearch").value="";
- document.getElementById("exploreCategory").value="";
- document.getElementById("exploreSort").value="newest";
- applyQuestionFilters();
-}
-function updateCategoryChips(){
- const selected=document.getElementById("exploreCategory")?.value||"";
- document.querySelectorAll("[data-category-chip]").forEach(button=>{
-  button.classList.toggle("active",(button.dataset.categoryChip||"")===selected);
- });
-}
-function filterCategory(id){
- document.getElementById("exploreCategory").value=id===null?"":String(id);
- showSection("explore");applyQuestionFilters();
-}
-function searchQuestions(){
- document.getElementById("exploreSearch").value=document.getElementById("searchInput").value;
- document.getElementById("exploreCategory").value="";
- showSection("explore");applyQuestionFilters();
-}
-
-/* MEMBER SEARCH */
-async function showMembers(){showSection("members");document.getElementById("memberSearchInput").value="";await searchMembers()}
-function clearMemberSearch(){document.getElementById("memberSearchInput").value="";searchMembers()}
-function searchMembers(){
- clearTimeout(memberSearchTimer);
- const term=document.getElementById("memberSearchInput").value.trim();
- const resultsEl=document.getElementById("memberSearchResults");
- document.getElementById("memberSearchHeading").textContent=term?"Search Results":"Community Members";
- resultsEl.innerHTML='<div class="member-search-empty">Searching members...</div>';
- memberSearchTimer=setTimeout(()=>performMemberSearch(term),300);
-}
-async function performMemberSearch(term){
- const resultsEl=document.getElementById("memberSearchResults");
- let query=db.from("profiles").select("id,username,display_name,bio,avatar_url,reputation_points").order("reputation_points",{ascending:false}).limit(50);
- if(term){
-  const safeTerm=term.replace(/[,%()]/g," ").trim();
-  if(!safeTerm){resultsEl.innerHTML='<div class="member-search-empty">Enter a username or display name to search.</div>';return}
-  query=query.or("username.ilike.%"+safeTerm+"%,display_name.ilike.%"+safeTerm+"%");
- }
- const {data,error}=await query;
- if(error){resultsEl.innerHTML='<div class="card">Could not search members: '+safe(error.message)+'</div>';return}
- const members=(data||[]).filter(m=>!currentUser||m.id!==currentUser.id);
- if(!members.length){resultsEl.innerHTML='<div class="card member-search-empty">No members found. Try another username or display name.</div>';return}
- resultsEl.innerHTML=members.map(m=>{
-  const name=m.display_name||m.username||"SOLVEME Member",points=Number(m.reputation_points)||0;
-  return `<article class="card member-search-card">
-   <img class="member-search-avatar" src="${safe(m.avatar_url||"https://placehold.co/80x80/25272d/d6ad55?text=Member")}" alt="Member photo">
-   <div class="member-search-info"><h3>${safe(name)}</h3><div class="meta">@${safe(m.username||"member")}</div>
-   <p>${safe((m.bio||"This member has not added a biography yet.").slice(0,120))}</p>
-   <div class="meta"><strong class="gold-text">${points}</strong> reputation points</div>${getReputationBadge(points)}</div>
-   <button class="gold" type="button" data-view-member="${safe(m.id)}">View Profile</button>
-  </article>`;
- }).join("");
- resultsEl.querySelectorAll("[data-view-member]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.viewMember)));
-}
-
-/* COMMUNITY ACTIVITY FEED */
-function showActivityFeed(){showSection("activityFeed");loadActivityFeed()}
-async function loadActivityFeed(){
- const el=document.getElementById("activityFeedContent");
- el.innerHTML='<div class="feed-empty">Loading the latest community activity...</div>';
- try{
-  const [mr,qr,ar]=await Promise.all([
-   db.from("profiles").select("id,username,display_name,created_at").order("created_at",{ascending:false}).limit(8),
-   db.from("questions").select("id,title,user_id,created_at").order("created_at",{ascending:false}).limit(25),
-   db.from("answers").select("id,body,user_id,question_id,created_at,is_accepted").order("created_at",{ascending:false}).limit(25)
-  ]);
-  const events=[],errors=[];
-  if(mr.error)errors.push("New members: "+mr.error.message);
-  else(mr.data||[]).forEach(m=>events.push({id:"member-"+m.id,type:"member",userId:m.id,name:m.display_name||m.username||"SOLVEME Member",date:m.created_at}));
-  if(qr.error)errors.push("New questions: "+qr.error.message);
-  else(qr.data||[]).forEach(q=>events.push({id:"question-"+q.id,type:"question",userId:q.user_id,date:q.created_at,text:q.title,questionId:q.id}));
-  if(ar.error)errors.push("Solutions: "+ar.error.message);
-  else(ar.data||[]).forEach(a=>events.push({id:"answer-"+a.id,type:a.is_accepted?"accepted":"answer",userId:a.user_id,date:a.created_at,text:a.body,questionId:a.question_id}));
-  const ids=[...new Set(events.map(e=>e.userId).filter(Boolean))];let profiles=[];
-  if(ids.length){const p=await db.from("profiles").select("id,username,display_name").in("id",ids);if(!p.error)profiles=p.data||[];else errors.push("Member names: "+p.error.message)}
-  events.forEach(e=>{const p=profiles.find(x=>x.id===e.userId);if(p){e.name=p.display_name||p.username||"SOLVEME Member";e.username=p.username}else if(!e.name)e.name="SOLVEME Member"});
-  const unique=[...new Map(events.map(e=>[e.id,e])).values()].sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
-  if(!unique.length){
-   el.innerHTML='<div class="feed-empty">No community activity is available yet. When members join, ask questions and share solutions, their activity will appear here.</div>';
-   if(errors.length)el.innerHTML+='<div class="feed-error">'+errors.map(safe).join("<br>")+'</div>';return;
-  }
-  const icons={member:"👋",question:"❓",answer:"💡",accepted:"🏆"};
-  const labels={member:"NEW MEMBER",question:"NEW QUESTION",answer:"NEW SOLUTION",accepted:"ACCEPTED SOLUTION"};
-  const desc={member:"joined the SOLVEME community.",question:"asked a new question:",answer:"shared a solution:",accepted:"shared a solution that was accepted:"};
-  el.innerHTML=unique.slice(0,35).map(e=>{
-   const member=e.userId?`<button class="feed-member" type="button" data-feed-member="${safe(e.userId)}">${safe(e.name)}</button>`:`<strong class="gold-text">${safe(e.name)}</strong>`;
-   const body=e.type==="member"?"":`<p>${safe(e.text||"")}</p>`;
-   const view=e.questionId?`<button class="outline" type="button" data-feed-question="${safe(e.questionId)}">View Discussion</button>`:"";
-   return `<article class="feed-item"><div class="meta">${safe(e.date?new Date(e.date).toLocaleString():"Date unavailable")}</div>
-    <span class="feed-type">${icons[e.type]} ${labels[e.type]}</span><p>${member} ${desc[e.type]}</p>${body}<div class="actions">${view}</div></article>`;
-  }).join("");
-  el.querySelectorAll("[data-feed-member]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.feedMember)));
-  el.querySelectorAll("[data-feed-question]").forEach(b=>b.addEventListener("click",()=>openQuestionById(b.dataset.feedQuestion)));
-  if(errors.length)el.innerHTML+='<div class="feed-error">Some activity could not be loaded: '+errors.map(safe).join(" · ")+'</div>';
- }catch(error){console.error(error);el.innerHTML='<div class="feed-error">The activity feed could not be loaded. Please refresh and try again.</div>'}
-}
+</script>
+</body>
+</html>
