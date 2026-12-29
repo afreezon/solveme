@@ -84,6 +84,10 @@ a{color:var(--gold)}
 .feed-member:hover{text-decoration:underline}
 .feed-empty{text-align:center;padding:25px;color:var(--muted);background:var(--panel);border-radius:9px;margin:12px 0}
 .feed-error{color:#ffb0a8;font-size:13px;margin:10px 0}
+.saved-question-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+.save-button{background:#25272d;border:1px solid var(--gold);color:var(--gold)}
+.save-button.is-saved{background:#292820;color:var(--gold)}
+.saved-status{font-size:13px;color:var(--gold);margin:8px 0}
 @media(max-width:600px){
  header{padding:15px}
  .logo{font-size:22px}
@@ -187,6 +191,14 @@ a{color:var(--gold)}
  <h2 class="section-title">Recent Activity</h2>
  <p class="small">Your latest questions and solutions shared with the community.</p>
  <div id="dashboardActivity">Loading activity...</div>
+
+ <h2 class="section-title">My Saved Questions</h2>
+ <p class="small">Questions you have bookmarked to read, answer or revisit later.</p>
+ <div class="actions">
+  <button class="gold" onclick="loadSavedQuestions()">Refresh Saved Questions</button>
+ </div>
+ <div id="savedQuestionsList">Loading saved questions...</div>
+
  <div class="actions">
   <button class="gold" onclick="showAccount()">Edit My Profile</button>
   <button class="outline" onclick="loadDashboard()">Refresh Dashboard</button>
@@ -318,6 +330,7 @@ let activeCategory=null;
 let viewedMemberId=null;
 let isFollowingMember=false;
 let memberSearchTimer=null;
+let savedQuestionIds=new Set();
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,c=>({
@@ -348,6 +361,160 @@ function showSection(id){
 
 function showHome(){showSection("home");loadQuestions()}
 function showQuestions(){showSection("explore");loadQuestions()}
+
+/* SAVED QUESTIONS / BOOKMARKS */
+
+async function loadSavedQuestionIds(){
+ if(!currentUser){
+  savedQuestionIds=new Set();
+  updateSaveButtons();
+  return;
+ }
+
+ const {data,error}=await db.from("saved_questions")
+  .select("question_id")
+  .eq("user_id",currentUser.id);
+
+ if(error){
+  console.error("Could not load saved question IDs:",error.message);
+  return;
+ }
+
+ savedQuestionIds=new Set((data||[]).map(item=>item.question_id));
+ updateSaveButtons();
+}
+
+function updateSaveButtons(){
+ document.querySelectorAll("[data-save-question]").forEach(button=>{
+  const questionId=button.dataset.saveQuestion;
+  const isSaved=savedQuestionIds.has(questionId);
+  button.textContent=isSaved?"★ Saved — Remove":"☆ Save Question";
+  button.classList.toggle("is-saved",isSaved);
+ });
+}
+
+async function toggleSavedQuestion(questionId){
+ if(!currentUser){
+  alert("Please log in to save questions.");
+  showAuth();
+  return;
+ }
+
+ if(!questionId)return;
+
+ const buttons=[...document.querySelectorAll("[data-save-question]")]
+  .filter(button=>button.dataset.saveQuestion===questionId);
+
+ buttons.forEach(button=>button.disabled=true);
+
+ const isSaved=savedQuestionIds.has(questionId);
+ let result;
+
+ if(isSaved){
+  result=await db.from("saved_questions")
+   .delete()
+   .eq("user_id",currentUser.id)
+   .eq("question_id",questionId);
+ }else{
+  result=await db.from("saved_questions")
+   .insert({user_id:currentUser.id,question_id:questionId});
+ }
+
+ buttons.forEach(button=>button.disabled=false);
+
+ if(result.error){
+  console.error("Bookmark error:",result.error);
+  alert("Could not update your saved questions: "+result.error.message);
+  return;
+ }
+
+ if(isSaved){
+  savedQuestionIds.delete(questionId);
+ }else{
+  savedQuestionIds.add(questionId);
+ }
+
+ updateSaveButtons();
+
+ const savedList=document.getElementById("savedQuestionsList");
+ if(savedList&&!document.getElementById("dashboard").classList.contains("hidden")){
+  await loadSavedQuestions();
+ }
+}
+
+async function loadSavedQuestions(){
+ const el=document.getElementById("savedQuestionsList");
+
+ if(!currentUser){
+  el.innerHTML='<div class="card">Please log in to view your saved questions.</div>';
+  return;
+ }
+
+ el.innerHTML='<div class="card">Loading your saved questions...</div>';
+
+ const {data:savedRows,error:savedError}=await db.from("saved_questions")
+  .select("question_id,created_at")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false});
+
+ if(savedError){
+  el.innerHTML='<div class="card">Could not load saved questions: '+safe(savedError.message)+'</div>';
+  return;
+ }
+
+ if(!savedRows||savedRows.length===0){
+  el.innerHTML='<div class="card">You have not saved any questions yet. Visit Explore and select "☆ Save Question" on a question you want to revisit.</div>';
+  return;
+ }
+
+ const questionIds=savedRows.map(row=>row.question_id);
+
+ const {data:questions,error:questionsError}=await db.from("questions")
+  .select("id,title,description,status,category_id,user_id,created_at")
+  .in("id",questionIds);
+
+ if(questionsError){
+  el.innerHTML='<div class="card">Could not load the bookmarked questions: '+safe(questionsError.message)+'</div>';
+  return;
+ }
+
+ const questionMap=new Map((questions||[]).map(question=>[question.id,question]));
+
+ // Preserve the saved-question order.
+ const orderedQuestions=questionIds
+  .map(id=>questionMap.get(id))
+  .filter(Boolean);
+
+ if(orderedQuestions.length===0){
+  el.innerHTML='<div class="card">Your saved questions are no longer available.</div>';
+  return;
+ }
+
+ el.innerHTML=orderedQuestions.map(q=>{
+  const cat=allCategories.find(c=>c.id===q.category_id);
+  return `<article class="card">
+   <h3>${safe(q.title)}</h3>
+   <p>${safe(q.description)}</p>
+   <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
+   <div class="saved-question-actions">
+    <button class="gold" type="button" data-saved-open="${safe(q.id)}">View Solutions</button>
+    <button class="outline" type="button" data-saved-remove="${safe(q.id)}">Remove Saved Question</button>
+   </div>
+  </article>`;
+ }).join("");
+
+ el.querySelectorAll("[data-saved-open]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   if(button.dataset.savedOpen)openQuestionById(button.dataset.savedOpen);
+  });
+ });
+
+ el.querySelectorAll("[data-saved-remove]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   if(button.dataset.savedRemove)toggleSavedQuestion(button.dataset.savedRemove);
+  });
+ });
+}
 
 /* MEMBER SEARCH */
 
@@ -431,7 +598,7 @@ async function performMemberSearch(term){
  });
 }
 
-/* COMMUNITY ACTIVITY FEED — UPDATED */
+/* COMMUNITY ACTIVITY FEED */
 
 function showActivityFeed(){
  showSection("activityFeed");
@@ -443,89 +610,37 @@ async function loadActivityFeed(){
  el.innerHTML='<div class="feed-empty">Loading the latest community activity...</div>';
 
  try{
-  // Only one answers query is used. Accepted answers are identified
-  // from is_accepted so they cannot be added twice to the feed.
   const [membersResult,questionsResult,answersResult]=await Promise.all([
-   db.from("profiles")
-    .select("id,username,display_name,created_at")
-    .order("created_at",{ascending:false})
-    .limit(8),
-
-   db.from("questions")
-    .select("id,title,user_id,created_at")
-    .order("created_at",{ascending:false})
-    .limit(25),
-
-   db.from("answers")
-    .select("id,body,user_id,question_id,created_at,is_accepted")
-    .order("created_at",{ascending:false})
-    .limit(25)
+   db.from("profiles").select("id,username,display_name,created_at").order("created_at",{ascending:false}).limit(8),
+   db.from("questions").select("id,title,user_id,created_at").order("created_at",{ascending:false}).limit(25),
+   db.from("answers").select("id,body,user_id,question_id,created_at,is_accepted").order("created_at",{ascending:false}).limit(25)
   ]);
 
   const events=[];
   const errors=[];
 
-  if(membersResult.error){
-   errors.push("New members: "+membersResult.error.message);
-  }else{
-   (membersResult.data||[]).forEach(member=>{
-    events.push({
-     id:"member-"+member.id,
-     type:"member",
-     userId:member.id,
-     name:member.display_name||member.username||"SOLVEME Member",
-     username:member.username,
-     date:member.created_at,
-     text:"joined the SOLVEME community."
-    });
-   });
-  }
+  if(membersResult.error)errors.push("New members: "+membersResult.error.message);
+  else (membersResult.data||[]).forEach(member=>{
+   events.push({id:"member-"+member.id,type:"member",userId:member.id,name:member.display_name||member.username||"SOLVEME Member",username:member.username,date:member.created_at,text:"joined the SOLVEME community."});
+  });
 
-  if(questionsResult.error){
-   errors.push("New questions: "+questionsResult.error.message);
-  }else{
-   (questionsResult.data||[]).forEach(question=>{
-    events.push({
-     id:"question-"+question.id,
-     type:"question",
-     userId:question.user_id,
-     date:question.created_at,
-     text:question.title,
-     questionId:question.id
-    });
-   });
-  }
+  if(questionsResult.error)errors.push("New questions: "+questionsResult.error.message);
+  else (questionsResult.data||[]).forEach(question=>{
+   events.push({id:"question-"+question.id,type:"question",userId:question.user_id,date:question.created_at,text:question.title,questionId:question.id});
+  });
 
-  if(answersResult.error){
-   errors.push("Solutions: "+answersResult.error.message);
-  }else{
-   (answersResult.data||[]).forEach(answer=>{
-    events.push({
-     id:"answer-"+answer.id,
-     type:answer.is_accepted?"accepted":"answer",
-     userId:answer.user_id,
-     date:answer.created_at,
-     text:answer.body,
-     questionId:answer.question_id,
-     answerId:answer.id
-    });
-   });
-  }
+  if(answersResult.error)errors.push("Solutions: "+answersResult.error.message);
+  else (answersResult.data||[]).forEach(answer=>{
+   events.push({id:"answer-"+answer.id,type:answer.is_accepted?"accepted":"answer",userId:answer.user_id,date:answer.created_at,text:answer.body,questionId:answer.question_id,answerId:answer.id});
+  });
 
-  // Retrieve names for the members who performed activities.
   const userIds=[...new Set(events.map(event=>event.userId).filter(Boolean))];
   let profiles=[];
 
   if(userIds.length){
-   const profileResult=await db.from("profiles")
-    .select("id,username,display_name")
-    .in("id",userIds);
-
-   if(!profileResult.error){
-    profiles=profileResult.data||[];
-   }else{
-    errors.push("Member names: "+profileResult.error.message);
-   }
+   const profileResult=await db.from("profiles").select("id,username,display_name").in("id",userIds);
+   if(!profileResult.error)profiles=profileResult.data||[];
+   else errors.push("Member names: "+profileResult.error.message);
   }
 
   events.forEach(event=>{
@@ -533,69 +648,34 @@ async function loadActivityFeed(){
    if(profile){
     event.name=profile.display_name||profile.username||"SOLVEME Member";
     event.username=profile.username;
-   }else if(!event.name){
-    event.name="SOLVEME Member";
-   }
+   }else if(!event.name)event.name="SOLVEME Member";
   });
 
-  // Remove duplicate records using their actual event IDs.
   const uniqueEvents=[];
   const seen=new Set();
-
   events.forEach(event=>{
-   if(!seen.has(event.id)){
-    seen.add(event.id);
-    uniqueEvents.push(event);
-   }
+   if(!seen.has(event.id)){seen.add(event.id);uniqueEvents.push(event)}
   });
 
   uniqueEvents.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
 
   if(uniqueEvents.length===0){
    el.innerHTML='<div class="feed-empty">No community activity is available yet. When members join, ask questions and share solutions, their activity will appear here.</div>';
-   if(errors.length){
-    el.innerHTML+='<div class="feed-error">'+errors.map(safe).join("<br>")+'</div>';
-   }
+   if(errors.length)el.innerHTML+='<div class="feed-error">'+errors.map(safe).join("<br>")+'</div>';
    return;
   }
 
-  const icons={
-   member:"👋",
-   question:"❓",
-   answer:"💡",
-   accepted:"🏆"
-  };
-
-  const labels={
-   member:"NEW MEMBER",
-   question:"NEW QUESTION",
-   answer:"NEW SOLUTION",
-   accepted:"ACCEPTED SOLUTION"
-  };
-
-  const descriptions={
-   member:"joined the SOLVEME community.",
-   question:"asked a new question:",
-   answer:"shared a solution:",
-   accepted:"shared a solution that was accepted:"
-  };
+  const icons={member:"👋",question:"❓",answer:"💡",accepted:"🏆"};
+  const labels={member:"NEW MEMBER",question:"NEW QUESTION",answer:"NEW SOLUTION",accepted:"ACCEPTED SOLUTION"};
+  const descriptions={member:"joined the SOLVEME community.",question:"asked a new question:",answer:"shared a solution:",accepted:"shared a solution that was accepted:"};
 
   el.innerHTML=uniqueEvents.slice(0,35).map(event=>{
-   const date=event.date
-    ?new Date(event.date).toLocaleString()
-    :"Date unavailable";
-
+   const date=event.date?new Date(event.date).toLocaleString():"Date unavailable";
    const memberButton=event.userId
     ?`<button class="feed-member" type="button" data-feed-member="${safe(event.userId)}">${safe(event.name)}</button>`
     :`<strong class="gold-text">${safe(event.name)}</strong>`;
-
-   const questionButton=event.questionId
-    ?`<button class="outline" type="button" data-feed-question="${safe(event.questionId)}">View Discussion</button>`
-    :"";
-
-   const body=event.type==="member"
-    ?""
-    :`<p>${safe(event.text||"")}</p>`;
+   const questionButton=event.questionId?`<button class="outline" type="button" data-feed-question="${safe(event.questionId)}">View Discussion</button>`:"";
+   const body=event.type==="member"?"":`<p>${safe(event.text||"")}</p>`;
 
    return `<article class="feed-item">
     <div class="meta">${safe(date)}</div>
@@ -606,25 +686,15 @@ async function loadActivityFeed(){
    </article>`;
   }).join("");
 
-  el.querySelectorAll("[data-feed-member]").forEach(button=>{
-   button.addEventListener("click",()=>{
-    if(button.dataset.feedMember){
-     openMemberProfile(button.dataset.feedMember);
-    }
-   });
-  });
+  el.querySelectorAll("[data-feed-member]").forEach(button=>button.addEventListener("click",()=>{
+   if(button.dataset.feedMember)openMemberProfile(button.dataset.feedMember);
+  }));
 
-  el.querySelectorAll("[data-feed-question]").forEach(button=>{
-   button.addEventListener("click",()=>{
-    if(button.dataset.feedQuestion){
-     openQuestionById(button.dataset.feedQuestion);
-    }
-   });
-  });
+  el.querySelectorAll("[data-feed-question]").forEach(button=>button.addEventListener("click",()=>{
+   if(button.dataset.feedQuestion)openQuestionById(button.dataset.feedQuestion);
+  }));
 
-  if(errors.length){
-   el.innerHTML+='<div class="feed-error">Some activity could not be loaded: '+errors.map(safe).join(" · ")+'</div>';
-  }
+  if(errors.length)el.innerHTML+='<div class="feed-error">Some activity could not be loaded: '+errors.map(safe).join(" · ")+'</div>';
 
  }catch(error){
   console.error("Activity feed error:",error);
@@ -640,9 +710,7 @@ async function showLeaderboard(){
 async function loadLeaderboard(){
  const el=document.getElementById("leaderboardList");
  el.textContent="Loading leaderboard...";
- const {data,error}=await db.from("profiles")
-  .select("id,username,display_name,reputation_points")
-  .order("reputation_points",{ascending:false}).limit(50);
+ const {data,error}=await db.from("profiles").select("id,username,display_name,reputation_points").order("reputation_points",{ascending:false}).limit(50);
  if(error){el.textContent="Could not load leaderboard: "+error.message;return}
  if(!data||data.length===0){el.innerHTML='<div class="card">No members on the leaderboard yet.</div>';return}
  el.innerHTML=data.map((member,index)=>{
@@ -663,12 +731,10 @@ async function loadLeaderboard(){
    </div>
   </article>`;
  }).join("");
- el.querySelectorAll(".member-name").forEach(button=>{
-  button.addEventListener("click",()=>{
-   const id=button.dataset.memberId;
-   if(id)openMemberProfile(id);
-  });
- });
+ el.querySelectorAll(".member-name").forEach(button=>button.addEventListener("click",()=>{
+  const id=button.dataset.memberId;
+  if(id)openMemberProfile(id);
+ }));
 }
 
 /* MEMBER DASHBOARD */
@@ -716,18 +782,20 @@ async function loadDashboard(){
 
  if(activities.length===0){
   activityEl.innerHTML='<div class="card">You have not posted any questions or solutions yet. Start by asking a question or helping another member!</div>';
-  return;
+ }else{
+  activityEl.innerHTML=activities.slice(0,10).map(activity=>{
+   const heading=activity.type==="question"?"You posted a question":"You shared a solution";
+   const accepted=activity.accepted?'<span class="badge">✓ Accepted Solution</span>':"";
+   return `<article class="dashboard-activity">
+    <div class="meta">${safe(new Date(activity.date).toLocaleString())}</div>
+    <strong class="gold-text">${heading}</strong>
+    <p>${safe(activity.text)}</p>${accepted}
+   </article>`;
+  }).join("");
  }
 
- activityEl.innerHTML=activities.slice(0,10).map(activity=>{
-  const heading=activity.type==="question"?"You posted a question":"You shared a solution";
-  const accepted=activity.accepted?'<span class="badge">✓ Accepted Solution</span>':"";
-  return `<article class="dashboard-activity">
-   <div class="meta">${safe(new Date(activity.date).toLocaleString())}</div>
-   <strong class="gold-text">${heading}</strong>
-   <p>${safe(activity.text)}</p>${accepted}
-  </article>`;
- }).join("");
+ // Always load bookmarks, even when the member has no recent activity.
+ await loadSavedQuestions();
 }
 
 /* NOTIFICATIONS */
@@ -746,8 +814,7 @@ async function updateNotificationCount(){
  const countEl=document.getElementById("notificationCount");
  if(!currentUser){button.classList.add("hidden");countEl.textContent="";return}
  button.classList.remove("hidden");
- const {count,error}=await db.from("notifications").select("id",{count:"exact",head:true})
-  .eq("recipient_id",currentUser.id).eq("is_read",false);
+ const {count,error}=await db.from("notifications").select("id",{count:"exact",head:true}).eq("recipient_id",currentUser.id).eq("is_read",false);
  if(error){countEl.textContent="";console.error(error.message);return}
  countEl.textContent=count>0?count:"";
 }
@@ -762,9 +829,7 @@ async function loadNotifications(){
  if(!currentUser)return;
  const el=document.getElementById("notificationList");
  el.textContent="Loading notifications...";
- const {data,error}=await db.from("notifications")
-  .select("id,actor_id,type,message,question_id,answer_id,is_read,created_at")
-  .eq("recipient_id",currentUser.id).order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await db.from("notifications").select("id,actor_id,type,message,question_id,answer_id,is_read,created_at").eq("recipient_id",currentUser.id).order("created_at",{ascending:false}).limit(100);
  if(error){el.textContent="Could not load notifications: "+error.message;return}
  if(!data||data.length===0){
   el.innerHTML='<div class="card">You have no notifications yet. When someone follows you or responds to your questions, you will see it here.</div>';
@@ -836,9 +901,7 @@ async function openMemberProfile(memberId){
  const button=document.getElementById("followButton");
  button.disabled=false;button.classList.remove("hidden");button.textContent="Follow Member";
 
- const {data:member,error}=await db.from("profiles")
-  .select("id,username,display_name,bio,avatar_url,reputation_points")
-  .eq("id",memberId).maybeSingle();
+ const {data:member,error}=await db.from("profiles").select("id,username,display_name,bio,avatar_url,reputation_points").eq("id",memberId).maybeSingle();
  if(error){
   document.getElementById("publicDisplayName").textContent="Profile unavailable";
   document.getElementById("publicBio").textContent="Could not load this profile: "+error.message;return;
@@ -859,23 +922,16 @@ async function openMemberProfile(memberId){
 
 async function loadPublicQuestions(memberId){
  const el=document.getElementById("publicQuestions");
- const {data,error}=await db.from("questions").select("id,title,description,status,created_at")
-  .eq("user_id",memberId).order("created_at",{ascending:false});
+ const {data,error}=await db.from("questions").select("id,title,description,status,created_at").eq("user_id",memberId).order("created_at",{ascending:false});
  if(error){el.textContent="Could not load member questions: "+error.message;return}
- el.innerHTML=(data||[]).map(q=>`<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
-  <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div></article>`).join("")||
-  '<div class="card">This member has not posted any questions yet.</div>';
+ el.innerHTML=(data||[]).map(q=>`<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p><div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div></article>`).join("")||'<div class="card">This member has not posted any questions yet.</div>';
 }
 
 async function loadPublicAnswers(memberId){
  const el=document.getElementById("publicAnswers");
- const {data,error}=await db.from("answers").select("body,is_accepted,created_at")
-  .eq("user_id",memberId).order("created_at",{ascending:false});
+ const {data,error}=await db.from("answers").select("body,is_accepted,created_at").eq("user_id",memberId).order("created_at",{ascending:false});
  if(error){el.textContent="Could not load member solutions: "+error.message;return}
- el.innerHTML=(data||[]).map(a=>`<article class="card"><p>${safe(a.body)}</p>
-  <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>
-  ${a.is_accepted?'<span class="badge">✓ Accepted Solution</span>':""}</article>`).join("")||
-  '<div class="card">This member has not shared any solutions yet.</div>';
+ el.innerHTML=(data||[]).map(a=>`<article class="card"><p>${safe(a.body)}</p><div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>${a.is_accepted?'<span class="badge">✓ Accepted Solution</span>':""}</article>`).join("")||'<div class="card">This member has not shared any solutions yet.</div>';
 }
 
 /* FOLLOW MEMBER SYSTEM */
@@ -906,8 +962,7 @@ async function loadFollowInfo(memberId){
  }
  if(currentUser.id===memberId){isFollowingMember=false;button.classList.add("hidden");return}
  button.classList.remove("hidden");
- const {data,error}=await db.from("member_follows").select("id")
-  .eq("follower_id",currentUser.id).eq("following_id",memberId).maybeSingle();
+ const {data,error}=await db.from("member_follows").select("id").eq("follower_id",currentUser.id).eq("following_id",memberId).maybeSingle();
  if(error){messageEl.textContent="Could not check follow status: "+error.message;return}
  isFollowingMember=!!data;
  button.textContent=isFollowingMember?"Unfollow Member":"Follow Member";
@@ -928,8 +983,7 @@ async function loadFollowList(type){
  if(error){list.innerHTML='<div class="card">Could not load this list: '+safe(error.message)+'</div>';return}
  const memberIds=[...new Set((follows||[]).map(row=>row[column]).filter(Boolean))];
  if(memberIds.length===0){list.innerHTML=`<div class="card">No ${isFollowers?"followers":"followed members"} yet.</div>`;return}
- const {data:profiles,error:profileError}=await db.from("profiles")
-  .select("id,username,display_name,avatar_url").in("id",memberIds);
+ const {data:profiles,error:profileError}=await db.from("profiles").select("id,username,display_name,avatar_url").in("id",memberIds);
  if(profileError){list.innerHTML='<div class="card">Could not load member profiles: '+safe(profileError.message)+'</div>';return}
  if(!profiles||profiles.length===0){list.innerHTML='<div class="card">No member profiles found.</div>';return}
  list.innerHTML=profiles.map(member=>`<div class="follow-member">
@@ -977,8 +1031,7 @@ async function showAccount(){
 }
 
 async function loadProfile(){
- const {data,error}=await db.from("profiles").select("username,display_name,bio,avatar_url,reputation_points")
-  .eq("id",currentUser.id).maybeSingle();
+ const {data,error}=await db.from("profiles").select("username,display_name,bio,avatar_url,reputation_points").eq("id",currentUser.id).maybeSingle();
  if(error){message("profileMessage","Could not load profile: "+error.message);return}
  if(!data){message("profileMessage","Profile not found.");return}
  document.getElementById("accountDetails").textContent=currentUser.email;
@@ -1006,23 +1059,17 @@ async function saveProfile(){
 }
 
 async function loadMyQuestions(){
- const {data,error}=await db.from("questions").select("id,title,description,status,created_at")
-  .eq("user_id",currentUser.id).order("created_at",{ascending:false});
+ const {data,error}=await db.from("questions").select("id,title,description,status,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
  const el=document.getElementById("myQuestions");
  if(error){el.textContent="Could not load your questions: "+error.message;return}
- el.innerHTML=(data||[]).map(q=>`<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
-  <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div></article>`).join("")||
-  '<div class="card">You have not asked any questions yet.</div>';
+ el.innerHTML=(data||[]).map(q=>`<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p><div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div></article>`).join("")||'<div class="card">You have not asked any questions yet.</div>';
 }
 
 async function loadMyAnswers(){
- const {data,error}=await db.from("answers").select("body,is_accepted,created_at")
-  .eq("user_id",currentUser.id).order("created_at",{ascending:false});
+ const {data,error}=await db.from("answers").select("body,is_accepted,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false});
  const el=document.getElementById("myAnswers");
  if(error){el.textContent="Could not load your answers: "+error.message;return}
- el.innerHTML=(data||[]).map(a=>`<article class="card"><p>${safe(a.body)}</p>
-  <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div></article>`).join("")||
-  '<div class="card">You have not shared any answers yet.</div>';
+ el.innerHTML=(data||[]).map(a=>`<article class="card"><p>${safe(a.body)}</p><div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div></article>`).join("")||'<div class="card">You have not shared any answers yet.</div>';
 }
 
 /* AUTHENTICATION */
@@ -1035,7 +1082,14 @@ async function updateAuth(){
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
  document.getElementById("dashboardButton").classList.toggle("hidden",!currentUser);
  document.getElementById("notificationsButton").classList.toggle("hidden",!currentUser);
- if(currentUser)await updateNotificationCount();
+
+ if(currentUser){
+  await loadSavedQuestionIds();
+  await updateNotificationCount();
+ }else{
+  savedQuestionIds=new Set();
+  updateSaveButtons();
+ }
 }
 
 async function signup(){
@@ -1058,7 +1112,11 @@ async function login(){
 }
 
 async function logout(){
- await db.auth.signOut();currentUser=null;await updateAuth();
+ await db.auth.signOut();
+ currentUser=null;
+ savedQuestionIds=new Set();
+ updateSaveButtons();
+ await updateAuth();
  if(viewedMemberId)await loadFollowInfo(viewedMemberId);
  showHome();
 }
@@ -1072,27 +1130,33 @@ async function loadCategories(){
  const html=allCategories.map(c=>`<button class="chip" onclick="filterCategory(${Number(c.id)})">${safe(c.name)}</button>`).join("");
  document.getElementById("categories").innerHTML=html||"No categories available.";
  document.getElementById("exploreCategories").innerHTML=`<button class="chip active" onclick="filterCategory(null)">All</button>`+html;
- document.getElementById("questionCategory").innerHTML='<option value="">Choose a category</option>'+
-  allCategories.map(c=>`<option value="${Number(c.id)}">${safe(c.name)}</option>`).join("");
+ document.getElementById("questionCategory").innerHTML='<option value="">Choose a category</option>'+allCategories.map(c=>`<option value="${Number(c.id)}">${safe(c.name)}</option>`).join("");
 }
 
 async function loadQuestions(){
- const {data,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at")
-  .order("created_at",{ascending:false}).limit(50);
+ const {data,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at").order("created_at",{ascending:false}).limit(50);
  if(error){
   const msg="Unable to load questions: "+error.message;
   document.getElementById("homeQuestions").textContent=msg;
   document.getElementById("allQuestions").textContent=msg;return;
  }
- allQuestions=data||[];renderQuestions(allQuestions);
+ allQuestions=data||[];
+ renderQuestions(allQuestions);
 }
 
 function renderQuestions(items){
  const html=items.map(q=>{
   const cat=allCategories.find(c=>c.id===q.category_id);
-  return `<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
+  const saved=savedQuestionIds.has(q.id);
+  return `<article class="card">
+   <h3>${safe(q.title)}</h3>
+   <p>${safe(q.description)}</p>
    <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
-   <button class="gold" onclick="openQuestion('${q.id}')">View Solutions</button></article>`;
+   <div class="saved-question-actions">
+    <button class="gold" type="button" onclick="openQuestion('${safe(q.id)}')">View Solutions</button>
+    <button class="save-button ${saved?"is-saved":""}" type="button" data-save-question="${safe(q.id)}" onclick="toggleSavedQuestion('${safe(q.id)}')">${saved?"★ Saved — Remove":"☆ Save Question"}</button>
+   </div>
+  </article>`;
  }).join("")||'<div class="card">No questions yet. Be the first to ask!</div>';
  document.getElementById("homeQuestions").innerHTML=html;
  document.getElementById("allQuestions").innerHTML=html;
@@ -1129,15 +1193,27 @@ async function submitQuestion(event){
 async function openQuestionById(id){
  let question=allQuestions.find(q=>q.id===id);
  if(!question){
-  const {data,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at")
-   .eq("id",id).maybeSingle();
+  const {data,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at").eq("id",id).maybeSingle();
   if(error||!data){alert("Could not open this question.");return}
   question=data;
  }
  selectedQuestion=question;showSection("details");
+ const saved=savedQuestionIds.has(question.id);
  document.getElementById("questionDetails").innerHTML=`<article class="card">
-  <h2>${safe(selectedQuestion.title)}</h2><p>${safe(selectedQuestion.description)}</p>
-  <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div></article>`;
+  <h2>${safe(selectedQuestion.title)}</h2>
+  <p>${safe(selectedQuestion.description)}</p>
+  <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div>
+  <button class="save-button ${saved?"is-saved":""}" type="button" data-detail-save="${safe(question.id)}">${saved?"★ Saved — Remove":"☆ Save Question"}</button>
+ </article>`;
+
+ const detailSaveButton=document.querySelector("[data-detail-save]");
+ detailSaveButton.addEventListener("click",async()=>{
+  await toggleSavedQuestion(question.id);
+  const nowSaved=savedQuestionIds.has(question.id);
+  detailSaveButton.textContent=nowSaved?"★ Saved — Remove":"☆ Save Question";
+  detailSaveButton.classList.toggle("is-saved",nowSaved);
+ });
+
  document.getElementById("answersList").textContent="Loading solutions...";
  await loadAnswers();
 }
@@ -1145,22 +1221,19 @@ async function openQuestionById(id){
 async function openQuestion(id){await openQuestionById(id)}
 
 async function loadAnswers(){
- const {data,error}=await db.from("answers").select("id,question_id,user_id,body,is_accepted,created_at")
-  .eq("question_id",selectedQuestion.id).order("created_at",{ascending:false});
+ const {data,error}=await db.from("answers").select("id,question_id,user_id,body,is_accepted,created_at").eq("question_id",selectedQuestion.id).order("created_at",{ascending:false});
  if(error){document.getElementById("answersList").textContent="Could not load solutions: "+error.message;return}
  document.getElementById("answersList").innerHTML=(data||[]).map(a=>`<article class="card">
   <p>${safe(a.body)}</p><div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
   <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
-  ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted
-   ?`<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`:""}
+  ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted?`<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`:""}
  </article>`).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
 }
 
 async function acceptAnswer(answerId){
  if(!currentUser){showAuth();return}
  if(!confirm("Are you sure you want to accept this solution?"))return;
- const {data:answer,error:answerError}=await db.from("answers").select("id,user_id,question_id,is_accepted")
-  .eq("id",answerId).maybeSingle();
+ const {data:answer,error:answerError}=await db.from("answers").select("id,user_id,question_id,is_accepted").eq("id",answerId).maybeSingle();
  if(answerError||!answer){alert("Could not find this solution.");return}
  if(answer.is_accepted){alert("This solution has already been accepted.");return}
  const {error}=await db.rpc("accept_answer",{p_answer_id:answerId});
@@ -1199,8 +1272,20 @@ db.auth.onAuthStateChange((_event,session)=>{
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
  document.getElementById("dashboardButton").classList.toggle("hidden",!currentUser);
  document.getElementById("notificationsButton").classList.toggle("hidden",!currentUser);
- if(currentUser)updateNotificationCount();
- else document.getElementById("notificationCount").textContent="";
+
+ if(currentUser){
+  updateNotificationCount();
+  // Load bookmarks outside the auth callback to avoid blocking auth events.
+  Promise.resolve().then(async()=>{
+   await loadSavedQuestionIds();
+   renderQuestions(allQuestions);
+  });
+ }else{
+  savedQuestionIds=new Set();
+  updateSaveButtons();
+  document.getElementById("notificationCount").textContent="";
+ }
+
  if(viewedMemberId&&!document.getElementById("publicProfile").classList.contains("hidden"))loadFollowInfo(viewedMemberId);
 });
 
