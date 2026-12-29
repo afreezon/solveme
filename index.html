@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -318,7 +319,7 @@ const SUPABASE_KEY="sb_publishable_7zmoXrLOGJPoZPmX8LzdBw_Q8zx-_pX";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null,selectedQuestion=null,allQuestions=[],allCategories=[];
-let activeCategory=null,viewedMemberId=null,isFollowingMember=false;
+let viewedMemberId=null,isFollowingMember=false;
 let memberSearchTimer=null,savedQuestionIds=new Set();
 
 function safe(value){
@@ -439,7 +440,6 @@ function clearQuestionFilters(){
  document.getElementById("exploreSearch").value="";
  document.getElementById("exploreCategory").value="";
  document.getElementById("exploreSort").value="newest";
- activeCategory=null;
  applyQuestionFilters();
 }
 
@@ -454,7 +454,6 @@ function updateCategoryChips(){
 
 function filterCategory(id){
  const selected=id===null?"":String(id);
- activeCategory=selected||null;
  document.getElementById("exploreCategory").value=selected;
  showSection("explore");
  applyQuestionFilters();
@@ -464,7 +463,6 @@ function searchQuestions(){
  const term=document.getElementById("searchInput").value;
  document.getElementById("exploreSearch").value=term;
  document.getElementById("exploreCategory").value="";
- activeCategory=null;
  showSection("explore");
  applyQuestionFilters();
 }
@@ -511,7 +509,9 @@ async function performMemberSearch(term){
   </article>`;
  }).join("");
  resultsEl.querySelectorAll("[data-view-member]").forEach(b=>b.addEventListener("click",()=>openMemberProfile(b.dataset.viewMember)));
-}/* COMMUNITY ACTIVITY FEED */
+}
+
+/* COMMUNITY ACTIVITY FEED */
 
 function showActivityFeed(){showSection("activityFeed");loadActivityFeed();}
 async function loadActivityFeed(){
@@ -664,7 +664,9 @@ async function markAllNotificationsRead(){
  const {error}=await db.from("notifications").update({is_read:true}).eq("recipient_id",currentUser.id).eq("is_read",false);
  if(error){alert("Could not update notifications: "+error.message);return}
  await loadNotifications();
-}/* PUBLIC MEMBER PROFILE */
+}
+
+/* PUBLIC MEMBER PROFILE */
 
 async function openMemberProfile(memberId){
  viewedMemberId=memberId;showSection("publicProfile");
@@ -865,8 +867,6 @@ async function loadCategories(){
   '<option value="">Choose a category</option>'+
   allCategories.map(c=>`<option value="${safe(c.id)}">${safe(c.name)}</option>`).join("");
 
- // Use data attributes and event listeners instead of placing category IDs
- // inside inline JavaScript. This safely supports UUID and other ID formats.
  document.querySelectorAll("[data-category-chip]").forEach(button=>{
   button.addEventListener("click",()=>{
    const id=button.dataset.categoryChip||"";
