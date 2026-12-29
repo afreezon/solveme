@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -78,6 +79,15 @@ a{color:var(--gold)}
 .member-search-info p{margin:4px 0;font-size:13px;overflow-wrap:anywhere}
 .member-search-info .meta{margin:4px 0}
 .member-search-empty{text-align:center;padding:25px;color:var(--muted)}
+
+/* MEMBER ACTIVITY FEED */
+.feed-item{padding:17px;background:var(--panel);border:1px solid #303137;border-radius:9px;margin:12px 0}
+.feed-item p{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.feed-type{display:inline-block;background:#292820;color:var(--gold);border:1px solid #5b4a27;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:bold}
+.feed-member{background:none;border:0;color:var(--gold);padding:0;font-size:inherit;font-weight:bold}
+.feed-member:hover{text-decoration:underline}
+.feed-empty{text-align:center;padding:25px;color:var(--muted);background:var(--panel);border-radius:9px;margin:12px 0}
+.feed-error{color:#ffb0a8;font-size:13px;margin:10px 0}
 @media(max-width:600px){
  header{padding:15px}
  .logo{font-size:22px}
@@ -101,6 +111,7 @@ a{color:var(--gold)}
   <button class="outline" onclick="showHome()">Home</button>
   <button class="outline" onclick="showQuestions()">Explore</button>
   <button class="outline" onclick="showMembers()">Members</button>
+  <button class="outline" onclick="showActivityFeed()">Activity Feed</button>
   <button class="outline" onclick="showLeaderboard()">Leaderboard</button>
   <button class="outline hidden" id="dashboardButton" onclick="showDashboard()">My Dashboard</button>
   <button class="outline hidden" id="notificationsButton" onclick="showNotifications()">Notifications <span id="notificationCount"></span></button>
@@ -135,11 +146,9 @@ a{color:var(--gold)}
  <div id="allQuestions">Loading...</div>
 </section>
 
-<!-- MEMBER SEARCH SECTION -->
 <section id="members" class="hidden">
  <h2 class="section-title">Discover SOLVEME Members</h2>
  <p class="small">Find people in the community, discover their knowledge and follow members you want to learn from.</p>
-
  <div class="member-search-box">
   <input id="memberSearchInput" type="search" placeholder="Search by username or display name..." oninput="searchMembers()">
   <div class="actions">
@@ -147,9 +156,18 @@ a{color:var(--gold)}
    <button class="outline" onclick="clearMemberSearch()">Clear Search</button>
   </div>
  </div>
-
  <h3 class="section-title" id="memberSearchHeading">Community Members</h3>
  <div id="memberSearchResults" class="member-search-results">Loading members...</div>
+</section>
+
+<!-- COMMUNITY ACTIVITY FEED -->
+<section id="activityFeed" class="hidden">
+ <h2 class="section-title">SOLVEME Community Activity</h2>
+ <p class="small">See what's happening across the SOLVEME community: new members, questions, solutions and accepted answers.</p>
+ <div class="actions">
+  <button class="gold" onclick="loadActivityFeed()">Refresh Feed</button>
+ </div>
+ <div id="activityFeedContent">Loading community activity...</div>
 </section>
 
 <section id="leaderboard" class="hidden">
@@ -329,7 +347,7 @@ function message(id,text){
 }
 
 function showSection(id){
- ["home","explore","members","leaderboard","dashboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
+ ["home","explore","members","activityFeed","leaderboard","dashboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
   document.getElementById(s).classList.toggle("hidden",s!==id);
  });
  window.scrollTo(0,0);
@@ -358,21 +376,13 @@ function searchMembers(){
  const resultsEl=document.getElementById("memberSearchResults");
  const heading=document.getElementById("memberSearchHeading");
 
- if(!term){
-  heading.textContent="Community Members";
- }else{
-  heading.textContent="Search Results";
- }
-
+ heading.textContent=term?"Search Results":"Community Members";
  resultsEl.innerHTML='<div class="member-search-empty">Searching members...</div>';
-
- // Small delay avoids sending a database request for every keystroke.
  memberSearchTimer=setTimeout(()=>performMemberSearch(term),300);
 }
 
 async function performMemberSearch(term){
  const resultsEl=document.getElementById("memberSearchResults");
-
  let query=db.from("profiles")
   .select("id,username,display_name,bio,avatar_url,reputation_points")
   .order("reputation_points",{ascending:false})
@@ -388,20 +398,15 @@ async function performMemberSearch(term){
  }
 
  const {data,error}=await query;
-
  if(error){
   resultsEl.innerHTML='<div class="card">Could not search members: '+safe(error.message)+'</div>';
   return;
  }
-
  if(!data||data.length===0){
   resultsEl.innerHTML='<div class="card member-search-empty">No members found. Try another username or display name.</div>';
   return;
  }
-
- // Hide the currently logged-in member from their own discovery list.
  const members=data.filter(member=>!currentUser||member.id!==currentUser.id);
-
  if(members.length===0){
   resultsEl.innerHTML='<div class="card member-search-empty">No other members found for this search.</div>';
   return;
@@ -413,7 +418,6 @@ async function performMemberSearch(term){
   const points=Number(member.reputation_points)||0;
   const avatar=member.avatar_url||"https://placehold.co/80x80/25272d/d6ad55?text=Member";
   const bio=member.bio||"This member has not added a biography yet.";
-
   return `<article class="card member-search-card">
    <img class="member-search-avatar" src="${safe(avatar)}" alt="Member photo">
    <div class="member-search-info">
@@ -433,6 +437,207 @@ async function performMemberSearch(term){
    if(id)openMemberProfile(id);
   });
  });
+}
+
+/* COMMUNITY ACTIVITY FEED */
+
+function showActivityFeed(){
+ showSection("activityFeed");
+ loadActivityFeed();
+}
+
+async function loadActivityFeed(){
+ const el=document.getElementById("activityFeedContent");
+ el.innerHTML='<div class="feed-empty">Loading the latest community activity...</div>';
+
+ // Load the four activity types independently. This allows the feed
+ // to continue working even if one query is unavailable.
+ const [membersResult,questionsResult,answersResult,acceptedResult]=await Promise.all([
+  db.from("profiles")
+   .select("id,username,display_name,created_at")
+   .order("created_at",{ascending:false})
+   .limit(8),
+  db.from("questions")
+   .select("id,title,user_id,created_at")
+   .order("created_at",{ascending:false})
+   .limit(12),
+  db.from("answers")
+   .select("id,body,user_id,question_id,created_at,is_accepted")
+   .order("created_at",{ascending:false})
+   .limit(12),
+  db.from("answers")
+   .select("id,body,user_id,question_id,created_at,is_accepted")
+   .eq("is_accepted",true)
+   .order("created_at",{ascending:false})
+   .limit(8)
+ ]);
+
+ const events=[];
+ const errors=[];
+
+ if(membersResult.error){
+  errors.push("New members: "+membersResult.error.message);
+ }else{
+  (membersResult.data||[]).forEach(member=>{
+   events.push({
+    type:"member",
+    userId:member.id,
+    name:member.display_name||member.username||"SOLVEME Member",
+    username:member.username,
+    date:member.created_at,
+    text:"joined the SOLVEME community."
+   });
+  });
+ }
+
+ if(questionsResult.error){
+  errors.push("New questions: "+questionsResult.error.message);
+ }else{
+  (questionsResult.data||[]).forEach(question=>{
+   events.push({
+    type:"question",
+    userId:question.user_id,
+    date:question.created_at,
+    text:question.title,
+    questionId:question.id
+   });
+  });
+ }
+
+ if(answersResult.error){
+  errors.push("New solutions: "+answersResult.error.message);
+ }else{
+  (answersResult.data||[]).forEach(answer=>{
+   events.push({
+    type:"answer",
+    userId:answer.user_id,
+    date:answer.created_at,
+    text:answer.body,
+    questionId:answer.question_id,
+    accepted:answer.is_accepted
+   });
+  });
+ }
+
+ if(acceptedResult.error){
+  errors.push("Accepted solutions: "+acceptedResult.error.message);
+ }else{
+  (acceptedResult.data||[]).forEach(answer=>{
+   events.push({
+    type:"accepted",
+    userId:answer.user_id,
+    date:answer.created_at,
+    text:answer.body,
+    questionId:answer.question_id
+   });
+  });
+ }
+
+ // Get the profile names for all members who performed an activity.
+ const userIds=[...new Set(events.map(event=>event.userId).filter(Boolean))];
+ let profiles=[];
+ if(userIds.length){
+  const profileResult=await db.from("profiles")
+   .select("id,username,display_name")
+   .in("id",userIds);
+  if(!profileResult.error)profiles=profileResult.data||[];
+  else errors.push("Member names: "+profileResult.error.message);
+ }
+
+ events.forEach(event=>{
+  const profile=profiles.find(item=>item.id===event.userId);
+  if(profile){
+   event.name=profile.display_name||profile.username||"SOLVEME Member";
+   event.username=profile.username;
+  }else if(!event.name){
+   event.name="SOLVEME Member";
+  }
+ });
+
+ // Remove duplicate accepted-solution entries from the general solution list.
+ const uniqueEvents=[];
+ const seen=new Set();
+ events.forEach(event=>{
+  const key=event.type==="accepted"
+   ?"accepted-"+event.questionId+"-"+event.userId+"-"+event.date
+   :event.type+"-"+(event.questionId||event.userId)+"-"+event.date;
+  if(!seen.has(key)){
+   seen.add(key);
+   uniqueEvents.push(event);
+  }
+ });
+
+ uniqueEvents.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+
+ if(uniqueEvents.length===0){
+  el.innerHTML='<div class="feed-empty">No community activity is available yet. When members join, ask questions and share solutions, their activity will appear here.</div>';
+  if(errors.length){
+   el.innerHTML+='<div class="feed-error">'+errors.map(safe).join("<br>")+'</div>';
+  }
+  return;
+ }
+
+ const icons={
+  member:"👋",
+  question:"❓",
+  answer:"💡",
+  accepted:"🏆"
+ };
+ const labels={
+  member:"NEW MEMBER",
+  question:"NEW QUESTION",
+  answer:"NEW SOLUTION",
+  accepted:"ACCEPTED SOLUTION"
+ };
+
+ el.innerHTML=uniqueEvents.slice(0,35).map(event=>{
+  const date=event.date?new Date(event.date).toLocaleString():"Date unavailable";
+  let description="";
+
+  if(event.type==="member"){
+   description="joined the SOLVEME community.";
+  }else if(event.type==="question"){
+   description="asked a new question:";
+  }else if(event.type==="answer"){
+   description="shared a solution:";
+  }else{
+   description="shared a solution that was accepted:";
+  }
+
+  const memberButton=event.userId
+   ?`<button class="feed-member" type="button" data-feed-member="${safe(event.userId)}">${safe(event.name)}</button>`
+   :`<strong class="gold-text">${safe(event.name)}</strong>`;
+
+  const questionButton=event.questionId&&event.type!=="member"
+   ?`<button class="outline" type="button" data-feed-question="${safe(event.questionId)}">View Discussion</button>`
+   :"";
+
+  const body=event.type==="member"?"":`<p>${safe(event.text||"")}</p>`;
+
+  return `<article class="feed-item">
+   <div class="meta">${safe(date)}</div>
+   <span class="feed-type">${icons[event.type]} ${labels[event.type]}</span>
+   <p>${memberButton} ${description}</p>
+   ${body}
+   <div class="actions">${questionButton}</div>
+  </article>`;
+ }).join("");
+
+ el.querySelectorAll("[data-feed-member]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   if(button.dataset.feedMember)openMemberProfile(button.dataset.feedMember);
+  });
+ });
+
+ el.querySelectorAll("[data-feed-question]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   if(button.dataset.feedQuestion)openQuestionById(button.dataset.feedQuestion);
+  });
+ });
+
+ if(errors.length){
+  el.innerHTML+='<div class="feed-error">Some activity could not be loaded: '+errors.map(safe).join(" · ")+'</div>';
+ }
 }
 
 async function showLeaderboard(){
