@@ -1,11 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SOLVEME — Find Solutions. Change Lives.</title>
-<meta name="description" content="SOLVEME connects people with problems to people with solutions. Ask questions, share knowledge and earn recognition.">
+<meta name="description" content="SOLVEME connects people with problems to people with solutions.">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--gold:#d6ad55;--dark:#101114;--panel:#191b20;--muted:#a5a6ad}
@@ -57,11 +56,8 @@ a{color:var(--gold)}
 .notification{padding:16px;background:#25272d;border:1px solid #41434a;border-radius:9px;margin:12px 0}
 .notification.unread{border-left:4px solid var(--gold);background:#292820}
 .notification p{line-height:1.5;margin:5px 0}
-.notification .meta{margin-bottom:8px}
 .notification-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .notification-count{display:inline-block;background:#d6ad55;color:#111;border-radius:20px;padding:2px 7px;font-size:11px;margin-left:4px}
-
-/* MEMBER DASHBOARD */
 .dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:20px}
 .dashboard-stat{background:var(--panel);padding:20px;border:1px solid #303137;border-radius:10px}
 .dashboard-stat h2{font-size:30px;margin:12px 0 0;color:var(--gold)}
@@ -72,16 +68,28 @@ a{color:var(--gold)}
 .dashboard-welcome{background:linear-gradient(135deg,#292820,#191b20);border:1px solid #5b4a27;border-radius:10px;padding:22px;margin-top:20px}
 .dashboard-welcome h3{color:var(--gold);margin-top:0}
 
+/* MEMBER SEARCH */
+.member-search-box{max-width:700px;margin:20px 0}
+.member-search-results{margin-top:20px}
+.member-search-card{display:flex;align-items:center;gap:15px}
+.member-search-avatar{width:65px;height:65px;flex-shrink:0;border-radius:50%;object-fit:cover;border:2px solid var(--gold);background:#25272d}
+.member-search-info{flex:1;min-width:0}
+.member-search-info h3{margin:0 0 5px;color:var(--gold)}
+.member-search-info p{margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+.member-search-info .meta{margin:4px 0}
+.member-search-empty{text-align:center;padding:25px;color:var(--muted)}
 @media(max-width:600px){
-header{padding:15px}
-.logo{font-size:22px}
-nav{gap:7px}
-nav button{padding:9px;font-size:12px}
-.hero{padding-top:40px}
-.search{flex-direction:column}
-.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.dashboard-stat{padding:14px}
-.dashboard-stat h2{font-size:25px}
+ header{padding:15px}
+ .logo{font-size:22px}
+ nav{gap:7px}
+ nav button{padding:9px;font-size:12px}
+ .hero{padding-top:40px}
+ .search{flex-direction:column}
+ .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboard-stat{padding:14px}
+ .dashboard-stat h2{font-size:25px}
+ .member-search-card{align-items:flex-start}
+ .member-search-avatar{width:48px;height:48px}
 }
 </style>
 </head>
@@ -92,6 +100,7 @@ nav button{padding:9px;font-size:12px}
  <nav>
   <button class="outline" onclick="showHome()">Home</button>
   <button class="outline" onclick="showQuestions()">Explore</button>
+  <button class="outline" onclick="showMembers()">Members</button>
   <button class="outline" onclick="showLeaderboard()">Leaderboard</button>
   <button class="outline hidden" id="dashboardButton" onclick="showDashboard()">My Dashboard</button>
   <button class="outline hidden" id="notificationsButton" onclick="showNotifications()">Notifications <span id="notificationCount"></span></button>
@@ -126,13 +135,29 @@ nav button{padding:9px;font-size:12px}
  <div id="allQuestions">Loading...</div>
 </section>
 
+<!-- MEMBER SEARCH SECTION -->
+<section id="members" class="hidden">
+ <h2 class="section-title">Discover SOLVEME Members</h2>
+ <p class="small">Find people in the community, discover their knowledge and follow members you want to learn from.</p>
+
+ <div class="member-search-box">
+  <input id="memberSearchInput" type="search" placeholder="Search by username or display name..." oninput="searchMembers()">
+  <div class="actions">
+   <button class="gold" onclick="searchMembers()">Search Members</button>
+   <button class="outline" onclick="clearMemberSearch()">Clear Search</button>
+  </div>
+ </div>
+
+ <h3 class="section-title" id="memberSearchHeading">Community Members</h3>
+ <div id="memberSearchResults" class="member-search-results">Loading members...</div>
+</section>
+
 <section id="leaderboard" class="hidden">
  <h2 class="section-title">SOLVEME Leaderboard</h2>
  <p class="small">Celebrating our most helpful community members. Click a member's name to view their profile.</p>
  <div id="leaderboardList">Loading leaderboard...</div>
 </section>
 
-<!-- MEMBER DASHBOARD -->
 <section id="dashboard" class="hidden">
  <h2 class="section-title">My SOLVEME Dashboard</h2>
  <div class="dashboard-welcome">
@@ -140,34 +165,16 @@ nav button{padding:9px;font-size:12px}
   <p class="small">Your contributions, achievements and community activity in one place.</p>
   <div id="dashboardBadge"></div>
  </div>
-
  <div class="dashboard-grid">
-  <div class="dashboard-stat">
-   <div class="stat-label">Questions Posted</div>
-   <h2 id="dashQuestions">0</h2>
-  </div>
-  <div class="dashboard-stat">
-   <div class="stat-label">Solutions Shared</div>
-   <h2 id="dashAnswers">0</h2>
-  </div>
-  <div class="dashboard-stat">
-   <div class="stat-label">Accepted Solutions</div>
-   <h2 id="dashAccepted">0</h2>
-  </div>
-  <div class="dashboard-stat">
-   <div class="stat-label">Followers</div>
-   <h2 id="dashFollowers">0</h2>
-  </div>
-  <div class="dashboard-stat">
-   <div class="stat-label">Reputation Points</div>
-   <h2 id="dashPoints">0</h2>
-  </div>
+  <div class="dashboard-stat"><div class="stat-label">Questions Posted</div><h2 id="dashQuestions">0</h2></div>
+  <div class="dashboard-stat"><div class="stat-label">Solutions Shared</div><h2 id="dashAnswers">0</h2></div>
+  <div class="dashboard-stat"><div class="stat-label">Accepted Solutions</div><h2 id="dashAccepted">0</h2></div>
+  <div class="dashboard-stat"><div class="stat-label">Followers</div><h2 id="dashFollowers">0</h2></div>
+  <div class="dashboard-stat"><div class="stat-label">Reputation Points</div><h2 id="dashPoints">0</h2></div>
  </div>
-
  <h2 class="section-title">Recent Activity</h2>
  <p class="small">Your latest questions and solutions shared with the community.</p>
  <div id="dashboardActivity">Loading activity...</div>
-
  <div class="actions">
   <button class="gold" onclick="showAccount()">Edit My Profile</button>
   <button class="outline" onclick="loadDashboard()">Refresh Dashboard</button>
@@ -186,7 +193,7 @@ nav button{padding:9px;font-size:12px}
 </section>
 
 <section id="publicProfile" class="hidden">
- <button class="outline" onclick="showLeaderboard()">← Back to Leaderboard</button>
+ <button class="outline" onclick="showMembers()">← Back to Members</button>
  <div class="card" style="text-align:center;margin-top:20px">
   <img id="publicAvatar" class="public-avatar" src="https://placehold.co/120x120/25272d/d6ad55?text=Member" alt="Member profile photo">
   <h2 id="publicDisplayName" class="gold-text">Member Profile</h2>
@@ -288,9 +295,9 @@ nav button{padding:9px;font-size:12px}
 </footer>
 
 <script>
-const SUPABASE_URL = "https://qdmfvubistiidmafbwfo.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7zmoXrLOGJPoZPmX8LzdBw_Q8zx-_pX";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const SUPABASE_URL="https://qdmfvubistiidmafbwfo.supabase.co";
+const SUPABASE_KEY="sb_publishable_7zmoXrLOGJPoZPmX8LzdBw_Q8zx-_pX";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let currentUser=null;
 let selectedQuestion=null;
@@ -299,6 +306,7 @@ let allCategories=[];
 let activeCategory=null;
 let viewedMemberId=null;
 let isFollowingMember=false;
+let memberSearchTimer=null;
 
 function safe(value){
  return String(value??"").replace(/[&<>"']/g,c=>({
@@ -321,7 +329,7 @@ function message(id,text){
 }
 
 function showSection(id){
- ["home","explore","leaderboard","dashboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
+ ["home","explore","members","leaderboard","dashboard","notifications","publicProfile","ask","auth","details","account"].forEach(s=>{
   document.getElementById(s).classList.toggle("hidden",s!==id);
  });
  window.scrollTo(0,0);
@@ -329,6 +337,103 @@ function showSection(id){
 
 function showHome(){showSection("home");loadQuestions()}
 function showQuestions(){showSection("explore");loadQuestions()}
+
+/* MEMBER SEARCH */
+
+async function showMembers(){
+ showSection("members");
+ const input=document.getElementById("memberSearchInput");
+ input.value="";
+ await searchMembers();
+}
+
+function clearMemberSearch(){
+ document.getElementById("memberSearchInput").value="";
+ searchMembers();
+}
+
+function searchMembers(){
+ clearTimeout(memberSearchTimer);
+ const term=document.getElementById("memberSearchInput").value.trim();
+ const resultsEl=document.getElementById("memberSearchResults");
+ const heading=document.getElementById("memberSearchHeading");
+
+ if(!term){
+  heading.textContent="Community Members";
+ }else{
+  heading.textContent="Search Results";
+ }
+
+ resultsEl.innerHTML='<div class="member-search-empty">Searching members...</div>';
+
+ // Small delay avoids sending a database request for every keystroke.
+ memberSearchTimer=setTimeout(()=>performMemberSearch(term),300);
+}
+
+async function performMemberSearch(term){
+ const resultsEl=document.getElementById("memberSearchResults");
+
+ let query=db.from("profiles")
+  .select("id,username,display_name,bio,avatar_url,reputation_points")
+  .order("reputation_points",{ascending:false})
+  .limit(50);
+
+ if(term){
+  const safeTerm=term.replace(/[,%()]/g," ").trim();
+  if(!safeTerm){
+   resultsEl.innerHTML='<div class="member-search-empty">Enter a username or display name to search.</div>';
+   return;
+  }
+  query=query.or("username.ilike.%"+safeTerm+"%,display_name.ilike.%"+safeTerm+"%");
+ }
+
+ const {data,error}=await query;
+
+ if(error){
+  resultsEl.innerHTML='<div class="card">Could not search members: '+safe(error.message)+'</div>';
+  return;
+ }
+
+ if(!data||data.length===0){
+  resultsEl.innerHTML='<div class="card member-search-empty">No members found. Try another username or display name.</div>';
+  return;
+ }
+
+ // Hide the currently logged-in member from their own discovery list.
+ const members=data.filter(member=>!currentUser||member.id!==currentUser.id);
+
+ if(members.length===0){
+  resultsEl.innerHTML='<div class="card member-search-empty">No other members found for this search.</div>';
+  return;
+ }
+
+ resultsEl.innerHTML=members.map(member=>{
+  const name=member.display_name||member.username||"SOLVEME Member";
+  const username=member.username||"member";
+  const points=Number(member.reputation_points)||0;
+  const avatar=member.avatar_url||"https://placehold.co/80x80/25272d/d6ad55?text=Member";
+  const bio=member.bio||"This member has not added a biography yet.";
+
+  return `<article class="card member-search-card">
+   <img class="member-search-avatar" src="${safe(avatar)}" alt="Member photo">
+   <div class="member-search-info">
+    <h3>${safe(name)}</h3>
+    <div class="meta">@${safe(username)}</div>
+    <p>${safe(bio.length>120?bio.slice(0,120)+"...":bio)}</p>
+    <div class="meta"><strong class="gold-text">${points}</strong> reputation points</div>
+    ${getReputationBadge(points)}
+   </div>
+   <button class="gold" type="button" data-view-member="${safe(member.id)}">View Profile</button>
+  </article>`;
+ }).join("");
+
+ resultsEl.querySelectorAll("[data-view-member]").forEach(button=>{
+  button.addEventListener("click",()=>{
+   const id=button.dataset.viewMember;
+   if(id)openMemberProfile(id);
+  });
+ });
+}
 
 async function showLeaderboard(){
  showSection("leaderboard");
@@ -372,134 +477,44 @@ async function loadLeaderboard(){
 /* MEMBER DASHBOARD */
 
 async function showDashboard(){
- if(!currentUser){
-  showAuth();
-  return;
- }
+ if(!currentUser){showAuth();return}
  showSection("dashboard");
  await loadDashboard();
 }
 
 async function loadDashboard(){
- if(!currentUser){
-  showAuth();
-  return;
- }
-
+ if(!currentUser){showAuth();return}
  const activityEl=document.getElementById("dashboardActivity");
  activityEl.textContent="Loading your dashboard...";
-
  const greeting=document.getElementById("dashboardGreeting");
  greeting.textContent="Welcome, "+(currentUser.email||"SOLVEME Member")+"!";
 
- const [
-  profileResult,
-  questionsResult,
-  answersResult,
-  acceptedResult,
-  followersResult,
-  recentQuestionsResult,
-  recentAnswersResult
- ]=await Promise.all([
-  db.from("profiles")
-   .select("display_name,username,reputation_points")
-   .eq("id",currentUser.id).maybeSingle(),
-
-  db.from("questions")
-   .select("id",{count:"exact",head:true})
-   .eq("user_id",currentUser.id),
-
-  db.from("answers")
-   .select("id",{count:"exact",head:true})
-   .eq("user_id",currentUser.id),
-
-  db.from("answers")
-   .select("id",{count:"exact",head:true})
-   .eq("user_id",currentUser.id)
-   .eq("is_accepted",true),
-
-  db.from("member_follows")
-   .select("id",{count:"exact",head:true})
-   .eq("following_id",currentUser.id),
-
-  db.from("questions")
-   .select("id,title,created_at")
-   .eq("user_id",currentUser.id)
-   .order("created_at",{ascending:false})
-   .limit(5),
-
-  db.from("answers")
-   .select("id,body,created_at,is_accepted")
-   .eq("user_id",currentUser.id)
-   .order("created_at",{ascending:false})
-   .limit(5)
+ const [profileResult,questionsResult,answersResult,acceptedResult,followersResult,recentQuestionsResult,recentAnswersResult]=await Promise.all([
+  db.from("profiles").select("display_name,username,reputation_points").eq("id",currentUser.id).maybeSingle(),
+  db.from("questions").select("id",{count:"exact",head:true}).eq("user_id",currentUser.id),
+  db.from("answers").select("id",{count:"exact",head:true}).eq("user_id",currentUser.id),
+  db.from("answers").select("id",{count:"exact",head:true}).eq("user_id",currentUser.id).eq("is_accepted",true),
+  db.from("member_follows").select("id",{count:"exact",head:true}).eq("following_id",currentUser.id),
+  db.from("questions").select("id,title,created_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(5),
+  db.from("answers").select("id,body,created_at,is_accepted").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(5)
  ]);
-
- const errors=[
-  profileResult.error,
-  questionsResult.error,
-  answersResult.error,
-  acceptedResult.error,
-  followersResult.error,
-  recentQuestionsResult.error,
-  recentAnswersResult.error
- ].filter(Boolean);
 
  if(profileResult.data){
   const displayName=profileResult.data.display_name||profileResult.data.username;
-  if(displayName){
-   greeting.textContent="Welcome back, "+displayName+"!";
-  }
+  if(displayName)greeting.textContent="Welcome back, "+displayName+"!";
  }
 
  const points=Number(profileResult.data?.reputation_points)||0;
-
- document.getElementById("dashQuestions").textContent=
-  questionsResult.error?"—":questionsResult.count??0;
-
- document.getElementById("dashAnswers").textContent=
-  answersResult.error?"—":answersResult.count??0;
-
- document.getElementById("dashAccepted").textContent=
-  acceptedResult.error?"—":acceptedResult.count??0;
-
- document.getElementById("dashFollowers").textContent=
-  followersResult.error?"—":followersResult.count??0;
-
- document.getElementById("dashPoints").textContent=
-  profileResult.error?"—":points;
-
- document.getElementById("dashboardBadge").innerHTML=
-  profileResult.error?"":getReputationBadge(points);
-
- if(errors.length){
-  console.error("Some dashboard information could not be loaded:",errors);
- }
+ document.getElementById("dashQuestions").textContent=questionsResult.error?"—":questionsResult.count??0;
+ document.getElementById("dashAnswers").textContent=answersResult.error?"—":answersResult.count??0;
+ document.getElementById("dashAccepted").textContent=acceptedResult.error?"—":acceptedResult.count??0;
+ document.getElementById("dashFollowers").textContent=followersResult.error?"—":followersResult.count??0;
+ document.getElementById("dashPoints").textContent=profileResult.error?"—":points;
+ document.getElementById("dashboardBadge").innerHTML=profileResult.error?"":getReputationBadge(points);
 
  const activities=[];
-
- if(!recentQuestionsResult.error){
-  (recentQuestionsResult.data||[]).forEach(q=>{
-   activities.push({
-    type:"question",
-    text:q.title,
-    date:q.created_at,
-    accepted:false
-   });
-  });
- }
-
- if(!recentAnswersResult.error){
-  (recentAnswersResult.data||[]).forEach(a=>{
-   activities.push({
-    type:"answer",
-    text:a.body,
-    date:a.created_at,
-    accepted:a.is_accepted
-   });
-  });
- }
-
+ if(!recentQuestionsResult.error)(recentQuestionsResult.data||[]).forEach(q=>activities.push({type:"question",text:q.title,date:q.created_at,accepted:false}));
+ if(!recentAnswersResult.error)(recentAnswersResult.data||[]).forEach(a=>activities.push({type:"answer",text:a.body,date:a.created_at,accepted:a.is_accepted}));
  activities.sort((a,b)=>new Date(b.date)-new Date(a.date));
 
  if(activities.length===0){
@@ -508,14 +523,12 @@ async function loadDashboard(){
  }
 
  activityEl.innerHTML=activities.slice(0,10).map(activity=>{
-  const date=new Date(activity.date).toLocaleString();
   const heading=activity.type==="question"?"You posted a question":"You shared a solution";
   const accepted=activity.accepted?'<span class="badge">✓ Accepted Solution</span>':"";
   return `<article class="dashboard-activity">
-   <div class="meta">${safe(date)}</div>
+   <div class="meta">${safe(new Date(activity.date).toLocaleString())}</div>
    <strong class="gold-text">${heading}</strong>
-   <p>${safe(activity.text)}</p>
-   ${accepted}
+   <p>${safe(activity.text)}</p>${accepted}
   </article>`;
  }).join("");
 }
@@ -525,12 +538,8 @@ async function loadDashboard(){
 async function createNotification(recipientId,type,text,questionId=null,answerId=null){
  if(!currentUser||!recipientId||recipientId===currentUser.id)return;
  const {error}=await db.from("notifications").insert({
-  recipient_id:recipientId,
-  actor_id:currentUser.id,
-  type:type,
-  message:text,
-  question_id:questionId,
-  answer_id:answerId
+  recipient_id:recipientId,actor_id:currentUser.id,type:type,message:text,
+  question_id:questionId,answer_id:answerId
  });
  if(error)console.error("Notification could not be created:",error.message);
 }
@@ -538,21 +547,11 @@ async function createNotification(recipientId,type,text,questionId=null,answerId
 async function updateNotificationCount(){
  const button=document.getElementById("notificationsButton");
  const countEl=document.getElementById("notificationCount");
- if(!currentUser){
-  button.classList.add("hidden");
-  countEl.textContent="";
-  return;
- }
+ if(!currentUser){button.classList.add("hidden");countEl.textContent="";return}
  button.classList.remove("hidden");
- const {count,error}=await db.from("notifications")
-  .select("id",{count:"exact",head:true})
-  .eq("recipient_id",currentUser.id)
-  .eq("is_read",false);
- if(error){
-  countEl.textContent="";
-  console.error("Could not load notification count:",error.message);
-  return;
- }
+ const {count,error}=await db.from("notifications").select("id",{count:"exact",head:true})
+  .eq("recipient_id",currentUser.id).eq("is_read",false);
+ if(error){countEl.textContent="";console.error(error.message);return}
  countEl.textContent=count>0?count:"";
 }
 
@@ -568,34 +567,25 @@ async function loadNotifications(){
  el.textContent="Loading notifications...";
  const {data,error}=await db.from("notifications")
   .select("id,actor_id,type,message,question_id,answer_id,is_read,created_at")
-  .eq("recipient_id",currentUser.id)
-  .order("created_at",{ascending:false})
-  .limit(100);
- if(error){
-  el.textContent="Could not load notifications: "+error.message;
-  return;
- }
+  .eq("recipient_id",currentUser.id).order("created_at",{ascending:false}).limit(100);
+ if(error){el.textContent="Could not load notifications: "+error.message;return}
  if(!data||data.length===0){
   el.innerHTML='<div class="card">You have no notifications yet. When someone follows you or responds to your questions, you will see it here.</div>';
-  await updateNotificationCount();
-  return;
+  await updateNotificationCount();return;
  }
 
  const actorIds=[...new Set(data.map(n=>n.actor_id).filter(Boolean))];
  let profiles=[];
  if(actorIds.length){
-  const result=await db.from("profiles")
-   .select("id,username,display_name")
-   .in("id",actorIds);
+  const result=await db.from("profiles").select("id,username,display_name").in("id",actorIds);
   if(!result.error)profiles=result.data||[];
  }
 
  el.innerHTML=data.map(n=>{
   const actor=profiles.find(p=>p.id===n.actor_id);
   const actorName=actor?.display_name||actor?.username||"A SOLVEME member";
-  const date=new Date(n.created_at).toLocaleString();
   return `<article class="notification ${n.is_read?"":"unread"}">
-   <div class="meta">${safe(date)} ${n.is_read?"· Read":"· New"}</div>
+   <div class="meta">${safe(new Date(n.created_at).toLocaleString())} ${n.is_read?"· Read":"· New"}</div>
    <p><strong class="gold-text">${safe(actorName)}</strong> ${safe(n.message)}</p>
    <div class="notification-actions">
     ${n.question_id?`<button class="gold" data-open-question="${safe(n.question_id)}" data-notification-id="${safe(n.id)}">View Question</button>`:""}
@@ -605,52 +595,29 @@ async function loadNotifications(){
   </article>`;
  }).join("");
 
- el.querySelectorAll("[data-mark-read]").forEach(button=>{
-  button.addEventListener("click",async()=>{
-   await markNotificationRead(button.dataset.markRead);
-  });
- });
-
- el.querySelectorAll("[data-open-question]").forEach(button=>{
-  button.addEventListener("click",async()=>{
-   await markNotificationRead(button.dataset.notificationId);
-   await openQuestionById(button.dataset.openQuestion);
-  });
- });
-
- el.querySelectorAll("[data-open-profile]").forEach(button=>{
-  button.addEventListener("click",async()=>{
-   await markNotificationRead(button.dataset.notificationId);
-   await openMemberProfile(button.dataset.openProfile);
-  });
- });
-
+ el.querySelectorAll("[data-mark-read]").forEach(button=>button.addEventListener("click",()=>markNotificationRead(button.dataset.markRead)));
+ el.querySelectorAll("[data-open-question]").forEach(button=>button.addEventListener("click",async()=>{
+  await markNotificationRead(button.dataset.notificationId);
+  await openQuestionById(button.dataset.openQuestion);
+ }));
+ el.querySelectorAll("[data-open-profile]").forEach(button=>button.addEventListener("click",async()=>{
+  await markNotificationRead(button.dataset.notificationId);
+  await openMemberProfile(button.dataset.openProfile);
+ }));
  await updateNotificationCount();
 }
 
 async function markNotificationRead(id){
  if(!currentUser||!id)return;
- const {error}=await db.from("notifications")
-  .update({is_read:true})
-  .eq("id",id)
-  .eq("recipient_id",currentUser.id);
- if(error){
-  alert("Could not mark notification as read: "+error.message);
-  return;
- }
+ const {error}=await db.from("notifications").update({is_read:true}).eq("id",id).eq("recipient_id",currentUser.id);
+ if(error){alert("Could not mark notification as read: "+error.message);return}
  await loadNotifications();
 }
 
 async function markAllNotificationsRead(){
  if(!currentUser)return;
- const {error}=await db.from("notifications")
-  .update({is_read:true})
-  .eq("recipient_id",currentUser.id)
-  .eq("is_read",false);
- if(error){
-  alert("Could not update notifications: "+error.message);
-  return;
- }
+ const {error}=await db.from("notifications").update({is_read:true}).eq("recipient_id",currentUser.id).eq("is_read",false);
+ if(error){alert("Could not update notifications: "+error.message);return}
  await loadNotifications();
 }
 
@@ -670,22 +637,18 @@ async function openMemberProfile(memberId){
  document.getElementById("followList").classList.add("hidden");
  document.getElementById("followList").innerHTML="";
  const button=document.getElementById("followButton");
- button.disabled=false;
- button.classList.remove("hidden");
- button.textContent="Follow Member";
+ button.disabled=false;button.classList.remove("hidden");button.textContent="Follow Member";
 
  const {data:member,error}=await db.from("profiles")
   .select("id,username,display_name,bio,avatar_url,reputation_points")
   .eq("id",memberId).maybeSingle();
  if(error){
   document.getElementById("publicDisplayName").textContent="Profile unavailable";
-  document.getElementById("publicBio").textContent="Could not load this profile: "+error.message;
-  return;
+  document.getElementById("publicBio").textContent="Could not load this profile: "+error.message;return;
  }
  if(!member){
   document.getElementById("publicDisplayName").textContent="Member not found";
-  document.getElementById("publicBio").textContent="This member profile could not be found.";
-  return;
+  document.getElementById("publicBio").textContent="This member profile could not be found.";return;
  }
  const points=Number(member.reputation_points)||0;
  document.getElementById("publicDisplayName").textContent=member.display_name||member.username||"SOLVEME Member";
@@ -694,36 +657,28 @@ async function openMemberProfile(memberId){
  document.getElementById("publicAvatar").src=member.avatar_url||"https://placehold.co/120x120/25272d/d6ad55?text=Member";
  document.getElementById("publicPoints").textContent=points+" Points";
  document.getElementById("publicBadge").innerHTML=getReputationBadge(points);
- await Promise.all([
-  loadPublicQuestions(memberId),
-  loadPublicAnswers(memberId),
-  loadFollowInfo(memberId)
- ]);
+ await Promise.all([loadPublicQuestions(memberId),loadPublicAnswers(memberId),loadFollowInfo(memberId)]);
 }
 
 async function loadPublicQuestions(memberId){
  const el=document.getElementById("publicQuestions");
- const {data,error}=await db.from("questions")
-  .select("id,title,description,status,created_at")
+ const {data,error}=await db.from("questions").select("id,title,description,status,created_at")
   .eq("user_id",memberId).order("created_at",{ascending:false});
  if(error){el.textContent="Could not load member questions: "+error.message;return}
- el.innerHTML=(data||[]).map(q=>`
-  <article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
-   <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div>
-  </article>`).join("")||'<div class="card">This member has not posted any questions yet.</div>';
+ el.innerHTML=(data||[]).map(q=>`<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
+  <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div></article>`).join("")||
+  '<div class="card">This member has not posted any questions yet.</div>';
 }
 
 async function loadPublicAnswers(memberId){
  const el=document.getElementById("publicAnswers");
- const {data,error}=await db.from("answers")
-  .select("body,is_accepted,created_at")
+ const {data,error}=await db.from("answers").select("body,is_accepted,created_at")
   .eq("user_id",memberId).order("created_at",{ascending:false});
  if(error){el.textContent="Could not load member solutions: "+error.message;return}
- el.innerHTML=(data||[]).map(a=>`
-  <article class="card"><p>${safe(a.body)}</p>
-   <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>
-   ${a.is_accepted?'<span class="badge">✓ Accepted Solution</span>':""}
-  </article>`).join("")||'<div class="card">This member has not shared any solutions yet.</div>';
+ el.innerHTML=(data||[]).map(a=>`<article class="card"><p>${safe(a.body)}</p>
+  <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>
+  ${a.is_accepted?'<span class="badge">✓ Accepted Solution</span>':""}</article>`).join("")||
+  '<div class="card">This member has not shared any solutions yet.</div>';
 }
 
 /* FOLLOW MEMBER SYSTEM */
@@ -737,38 +692,26 @@ async function loadFollowInfo(memberId){
  followersButton.textContent="Loading followers...";
  followingButton.textContent="Loading following...";
  messageEl.textContent="";
+
  const [followersResult,followingResult]=await Promise.all([
   db.from("member_follows").select("id",{count:"exact",head:true}).eq("following_id",memberId),
   db.from("member_follows").select("id",{count:"exact",head:true}).eq("follower_id",memberId)
  ]);
  if(followersResult.error||followingResult.error){
-  followersButton.textContent="Followers";
-  followingButton.textContent="Following";
-  messageEl.textContent="Could not load follower information: "+(followersResult.error||followingResult.error).message;
-  return;
+  followersButton.textContent="Followers";followingButton.textContent="Following";
+  messageEl.textContent="Could not load follower information: "+(followersResult.error||followingResult.error).message;return;
  }
  followersButton.textContent=(followersResult.count||0)+" Followers";
  followingButton.textContent=(followingResult.count||0)+" Following";
+
  if(!currentUser){
-  isFollowingMember=false;
-  button.textContent="Login to Follow";
-  button.className="gold";
-  button.classList.remove("hidden");
-  return;
+  isFollowingMember=false;button.textContent="Login to Follow";button.className="gold";button.classList.remove("hidden");return;
  }
- if(currentUser.id===memberId){
-  isFollowingMember=false;
-  button.classList.add("hidden");
-  return;
- }
+ if(currentUser.id===memberId){isFollowingMember=false;button.classList.add("hidden");return}
  button.classList.remove("hidden");
- const {data,error}=await db.from("member_follows")
-  .select("id").eq("follower_id",currentUser.id)
-  .eq("following_id",memberId).maybeSingle();
- if(error){
-  messageEl.textContent="Could not check follow status: "+error.message;
-  return;
- }
+ const {data,error}=await db.from("member_follows").select("id")
+  .eq("follower_id",currentUser.id).eq("following_id",memberId).maybeSingle();
+ if(error){messageEl.textContent="Could not check follow status: "+error.message;return}
  isFollowingMember=!!data;
  button.textContent=isFollowingMember?"Unfollow Member":"Follow Member";
  button.className=isFollowingMember?"outline":"gold";
@@ -784,43 +727,23 @@ async function loadFollowList(type){
  const isFollowers=type==="followers";
  const column=isFollowers?"follower_id":"following_id";
  const otherColumn=isFollowers?"following_id":"follower_id";
- const {data:follows,error}=await db.from("member_follows")
-  .select(column).eq(otherColumn,viewedMemberId);
- if(error){
-  list.innerHTML='<div class="card">Could not load this list: '+safe(error.message)+'</div>';
-  return;
- }
+ const {data:follows,error}=await db.from("member_follows").select(column).eq(otherColumn,viewedMemberId);
+ if(error){list.innerHTML='<div class="card">Could not load this list: '+safe(error.message)+'</div>';return}
  const memberIds=[...new Set((follows||[]).map(row=>row[column]).filter(Boolean))];
- if(memberIds.length===0){
-  list.innerHTML=`<div class="card">No ${isFollowers?"followers":"followed members"} yet.</div>`;
-  return;
- }
+ if(memberIds.length===0){list.innerHTML=`<div class="card">No ${isFollowers?"followers":"followed members"} yet.</div>`;return}
  const {data:profiles,error:profileError}=await db.from("profiles")
   .select("id,username,display_name,avatar_url").in("id",memberIds);
- if(profileError){
-  list.innerHTML='<div class="card">Could not load member profiles: '+safe(profileError.message)+'</div>';
-  return;
- }
- if(!profiles||profiles.length===0){
-  list.innerHTML='<div class="card">No member profiles found.</div>';
-  return;
- }
- list.innerHTML=profiles.map(member=>`
-  <div class="follow-member">
-   <img src="${safe(member.avatar_url||"https://placehold.co/80x80/25272d/d6ad55?text=Member")}" alt="Member photo">
-   <div class="follow-member-info">
-    <strong>${safe(member.display_name||member.username||"SOLVEME Member")}</strong>
-    <span>@${safe(member.username||"member")}</span>
-   </div>
-   <button class="outline" type="button" data-open-member="${safe(member.id)}">View</button>
-  </div>
- `).join("");
- list.querySelectorAll("[data-open-member]").forEach(button=>{
-  button.addEventListener("click",()=>{
-   const id=button.dataset.openMember;
-   if(id)openMemberProfile(id);
-  });
- });
+ if(profileError){list.innerHTML='<div class="card">Could not load member profiles: '+safe(profileError.message)+'</div>';return}
+ if(!profiles||profiles.length===0){list.innerHTML='<div class="card">No member profiles found.</div>';return}
+ list.innerHTML=profiles.map(member=>`<div class="follow-member">
+  <img src="${safe(member.avatar_url||"https://placehold.co/80x80/25272d/d6ad55?text=Member")}" alt="Member photo">
+  <div class="follow-member-info"><strong>${safe(member.display_name||member.username||"SOLVEME Member")}</strong>
+  <span>@${safe(member.username||"member")}</span></div>
+  <button class="outline" type="button" data-open-member="${safe(member.id)}">View</button>
+ </div>`).join("");
+ list.querySelectorAll("[data-open-member]").forEach(button=>button.addEventListener("click",()=>{
+  if(button.dataset.openMember)openMemberProfile(button.dataset.openMember);
+ }));
 }
 
 async function toggleFollow(){
@@ -828,27 +751,18 @@ async function toggleFollow(){
  if(!viewedMemberId||viewedMemberId===currentUser.id)return;
  const button=document.getElementById("followButton");
  const messageEl=document.getElementById("followMessage");
- button.disabled=true;
- messageEl.textContent="Please wait...";
+ button.disabled=true;messageEl.textContent="Please wait...";
  let result;
  if(isFollowingMember){
-  result=await db.from("member_follows").delete()
-   .eq("follower_id",currentUser.id).eq("following_id",viewedMemberId);
+  result=await db.from("member_follows").delete().eq("follower_id",currentUser.id).eq("following_id",viewedMemberId);
  }else{
-  result=await db.from("member_follows").insert({
-   follower_id:currentUser.id,following_id:viewedMemberId
-  });
+  result=await db.from("member_follows").insert({follower_id:currentUser.id,following_id:viewedMemberId});
  }
  button.disabled=false;
- if(result.error){
-  messageEl.textContent="Could not update follow status: "+result.error.message;
-  return;
- }
+ if(result.error){messageEl.textContent="Could not update follow status: "+result.error.message;return}
  const wasFollowing=isFollowingMember;
  isFollowingMember=!isFollowingMember;
- if(!wasFollowing){
-  await createNotification(viewedMemberId,"follow","started following you.");
- }
+ if(!wasFollowing)await createNotification(viewedMemberId,"follow","started following you.");
  messageEl.textContent=isFollowingMember?"You are now following this member!":"You have unfollowed this member.";
  document.getElementById("followList").classList.add("hidden");
  await loadFollowInfo(viewedMemberId);
@@ -862,14 +776,11 @@ function showAuth(){showSection("auth")}
 async function showAccount(){
  if(!currentUser){showAuth();return}
  showSection("account");
- await loadProfile();
- await loadMyQuestions();
- await loadMyAnswers();
+ await loadProfile();await loadMyQuestions();await loadMyAnswers();
 }
 
 async function loadProfile(){
- const {data,error}=await db.from("profiles")
-  .select("username,display_name,bio,avatar_url,reputation_points")
+ const {data,error}=await db.from("profiles").select("username,display_name,bio,avatar_url,reputation_points")
   .eq("id",currentUser.id).maybeSingle();
  if(error){message("profileMessage","Could not load profile: "+error.message);return}
  if(!data){message("profileMessage","Profile not found.");return}
@@ -902,10 +813,9 @@ async function loadMyQuestions(){
   .eq("user_id",currentUser.id).order("created_at",{ascending:false});
  const el=document.getElementById("myQuestions");
  if(error){el.textContent="Could not load your questions: "+error.message;return}
- el.innerHTML=(data||[]).map(q=>`
-  <article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
-   <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div>
-  </article>`).join("")||'<div class="card">You have not asked any questions yet.</div>';
+ el.innerHTML=(data||[]).map(q=>`<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
+  <div class="meta">${safe(q.status||"Open")} · ${new Date(q.created_at).toLocaleDateString()}</div></article>`).join("")||
+  '<div class="card">You have not asked any questions yet.</div>';
 }
 
 async function loadMyAnswers(){
@@ -913,10 +823,9 @@ async function loadMyAnswers(){
   .eq("user_id",currentUser.id).order("created_at",{ascending:false});
  const el=document.getElementById("myAnswers");
  if(error){el.textContent="Could not load your answers: "+error.message;return}
- el.innerHTML=(data||[]).map(a=>`
-  <article class="card"><p>${safe(a.body)}</p>
-   <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div>
-  </article>`).join("")||'<div class="card">You have not shared any solutions yet.</div>';
+ el.innerHTML=(data||[]).map(a=>`<article class="card"><p>${safe(a.body)}</p>
+  <div class="meta">${new Date(a.created_at).toLocaleDateString()}${a.is_accepted?" · Accepted solution":""}</div></article>`).join("")||
+  '<div class="card">You have not shared any answers yet.</div>';
 }
 
 /* AUTHENTICATION */
@@ -939,13 +848,8 @@ async function signup(){
  const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});
  if(error){message("authMessage",error.message);return}
  if(data.session){
-  currentUser=data.user;
-  await updateAuth();
-  showHome();
-  alert("Welcome to SOLVEME!");
- }else{
-  message("authMessage","Registration received. Check your email to confirm your account before logging in.");
- }
+  currentUser=data.user;await updateAuth();showHome();alert("Welcome to SOLVEME!");
+ }else{message("authMessage","Registration received. Check your email to confirm your account before logging in.")}
 }
 
 async function login(){
@@ -953,15 +857,11 @@ async function login(){
  const password=document.getElementById("authPassword").value;
  const {data,error}=await db.auth.signInWithPassword({email,password});
  if(error){message("authMessage",error.message);return}
- currentUser=data.user;
- await updateAuth();
- showHome();
+ currentUser=data.user;await updateAuth();showHome();
 }
 
 async function logout(){
- await db.auth.signOut();
- currentUser=null;
- await updateAuth();
+ await db.auth.signOut();currentUser=null;await updateAuth();
  if(viewedMemberId)await loadFollowInfo(viewedMemberId);
  showHome();
 }
@@ -980,27 +880,22 @@ async function loadCategories(){
 }
 
 async function loadQuestions(){
- const {data,error}=await db.from("questions")
-  .select("id,title,description,status,category_id,user_id,created_at")
+ const {data,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at")
   .order("created_at",{ascending:false}).limit(50);
  if(error){
   const msg="Unable to load questions: "+error.message;
   document.getElementById("homeQuestions").textContent=msg;
-  document.getElementById("allQuestions").textContent=msg;
-  return;
+  document.getElementById("allQuestions").textContent=msg;return;
  }
- allQuestions=data||[];
- renderQuestions(allQuestions);
+ allQuestions=data||[];renderQuestions(allQuestions);
 }
 
 function renderQuestions(items){
  const html=items.map(q=>{
   const cat=allCategories.find(c=>c.id===q.category_id);
-  return `<article class="card">
-   <h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
+  return `<article class="card"><h3>${safe(q.title)}</h3><p>${safe(q.description)}</p>
    <div class="meta">${safe(cat?.name||"Community")} · ${new Date(q.created_at).toLocaleDateString()} · ${safe(q.status||"Open")}</div>
-   <button class="gold" onclick="openQuestion('${q.id}')">View Solutions</button>
-  </article>`;
+   <button class="gold" onclick="openQuestion('${q.id}')">View Solutions</button></article>`;
  }).join("")||'<div class="card">No questions yet. Be the first to ask!</div>';
  document.getElementById("homeQuestions").innerHTML=html;
  document.getElementById("allQuestions").innerHTML=html;
@@ -1009,15 +904,13 @@ function renderQuestions(items){
 function filterCategory(id){
  activeCategory=id;
  const filtered=id===null?allQuestions:allQuestions.filter(q=>q.category_id===id);
- renderQuestions(filtered);
- showSection("explore");
+ renderQuestions(filtered);showSection("explore");
 }
 
 function searchQuestions(){
  const term=document.getElementById("searchInput").value.toLowerCase().trim();
  const results=allQuestions.filter(q=>(q.title+" "+q.description).toLowerCase().includes(term));
- renderQuestions(results);
- showSection("explore");
+ renderQuestions(results);showSection("explore");
 }
 
 async function submitQuestion(event){
@@ -1039,59 +932,40 @@ async function submitQuestion(event){
 async function openQuestionById(id){
  let question=allQuestions.find(q=>q.id===id);
  if(!question){
-  const {data,error}=await db.from("questions")
-   .select("id,title,description,status,category_id,user_id,created_at")
+  const {data,error}=await db.from("questions").select("id,title,description,status,category_id,user_id,created_at")
    .eq("id",id).maybeSingle();
-  if(error||!data){
-   alert("Could not open this question.");
-   return;
-  }
+  if(error||!data){alert("Could not open this question.");return}
   question=data;
  }
- selectedQuestion=question;
- showSection("details");
+ selectedQuestion=question;showSection("details");
  document.getElementById("questionDetails").innerHTML=`<article class="card">
   <h2>${safe(selectedQuestion.title)}</h2><p>${safe(selectedQuestion.description)}</p>
-  <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div>
- </article>`;
+  <div class="meta">Posted ${new Date(selectedQuestion.created_at).toLocaleString()}</div></article>`;
  document.getElementById("answersList").textContent="Loading solutions...";
  await loadAnswers();
 }
 
-async function openQuestion(id){
- await openQuestionById(id);
-}
+async function openQuestion(id){await openQuestionById(id)}
 
 async function loadAnswers(){
- const {data,error}=await db.from("answers")
-  .select("id,question_id,user_id,body,is_accepted,created_at")
+ const {data,error}=await db.from("answers").select("id,question_id,user_id,body,is_accepted,created_at")
   .eq("question_id",selectedQuestion.id).order("created_at",{ascending:false});
  if(error){document.getElementById("answersList").textContent="Could not load solutions: "+error.message;return}
- document.getElementById("answersList").innerHTML=(data||[]).map(a=>
-  `<article class="card">
-   <p>${safe(a.body)}</p>
-   <div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
-   <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
-   ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted
-    ?`<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`:""}
-  </article>`
- ).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
+ document.getElementById("answersList").innerHTML=(data||[]).map(a=>`<article class="card">
+  <p>${safe(a.body)}</p><div class="meta">${new Date(a.created_at).toLocaleString()} ${a.is_accepted?" · Accepted solution":""}</div>
+  <button class="outline" onclick="vote('${a.id}')">👍 Vote</button>
+  ${currentUser&&currentUser.id===selectedQuestion.user_id&&a.user_id!==currentUser.id&&!a.is_accepted
+   ?`<button class="outline" onclick="acceptAnswer('${a.id}')">✓ Accept Solution</button>`:""}
+ </article>`).join("")||'<div class="card">No solutions yet. Be the first to help!</div>';
 }
 
 async function acceptAnswer(answerId){
  if(!currentUser){showAuth();return}
  if(!confirm("Are you sure you want to accept this solution?"))return;
- const {data:answer,error:answerError}=await db.from("answers")
-  .select("id,user_id,question_id,is_accepted")
+ const {data:answer,error:answerError}=await db.from("answers").select("id,user_id,question_id,is_accepted")
   .eq("id",answerId).maybeSingle();
- if(answerError||!answer){
-  alert("Could not find this solution.");
-  return;
- }
- if(answer.is_accepted){
-  alert("This solution has already been accepted.");
-  return;
- }
+ if(answerError||!answer){alert("Could not find this solution.");return}
+ if(answer.is_accepted){alert("This solution has already been accepted.");return}
  const {error}=await db.rpc("accept_answer",{p_answer_id:answerId});
  if(error){alert("Could not accept solution: "+error.message);return}
  await createNotification(answer.user_id,"accepted","had your solution accepted!",answer.question_id,answerId);
@@ -1115,8 +989,8 @@ async function submitAnswer(){
 async function vote(answer_id){
  if(!currentUser){showAuth();return}
  const {error}=await db.from("votes").insert({answer_id,user_id:currentUser.id});
- if(error){alert(error.code==="23505"?"You may have already voted.":error.message)}
- else{alert("Thank you for voting!")}
+ if(error)alert(error.code==="23505"?"You may have already voted.":error.message);
+ else alert("Thank you for voting!");
 }
 
 /* AUTH STATE */
@@ -1128,14 +1002,9 @@ db.auth.onAuthStateChange((_event,session)=>{
  document.getElementById("logoutButton").classList.toggle("hidden",!currentUser);
  document.getElementById("dashboardButton").classList.toggle("hidden",!currentUser);
  document.getElementById("notificationsButton").classList.toggle("hidden",!currentUser);
- if(currentUser){
-  updateNotificationCount();
- }else{
-  document.getElementById("notificationCount").textContent="";
- }
- if(viewedMemberId&&!document.getElementById("publicProfile").classList.contains("hidden")){
-  loadFollowInfo(viewedMemberId);
- }
+ if(currentUser)updateNotificationCount();
+ else document.getElementById("notificationCount").textContent="";
+ if(viewedMemberId&&!document.getElementById("publicProfile").classList.contains("hidden"))loadFollowInfo(viewedMemberId);
 });
 
 async function start(){
