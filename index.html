@@ -1691,6 +1691,15 @@ async function loadAnswers(questionId) {
     }).join("");
 }
 
+const solvemeSubmissionTimes = {};
+function solvemeCooldownRemaining(action, seconds) {
+    const last = solvemeSubmissionTimes[action + ":" + currentUser.id] || 0;
+    return Math.max(0, Math.ceil(seconds - (Date.now() - last) / 1000));
+}
+function recordSolvemeSubmission(action) {
+    solvemeSubmissionTimes[action + ":" + currentUser.id] = Date.now();
+}
+
 async function submitQuestion(event) {
     event.preventDefault();
 
@@ -1703,6 +1712,16 @@ async function submitQuestion(event) {
     const category_id = document.getElementById("questionCategory").value;
     const description = document.getElementById("questionDescription").value.trim();
     const status = document.getElementById("askMessage");
+
+    const questionWait = solvemeCooldownRemaining("question", 30);
+    if (questionWait > 0) {
+        status.textContent = "Please wait " + questionWait + " seconds before publishing another question.";
+        return;
+    }
+    if (title.length > 180 || description.length > 3000) {
+        status.textContent = "Question titles must be 180 characters or fewer, and descriptions 3000 characters or fewer.";
+        return;
+    }
 
     if (!title || !category_id || !description) {
         status.textContent = "Please complete all question fields.";
@@ -1728,6 +1747,7 @@ async function submitQuestion(event) {
     document.getElementById("questionCategory").value = "";
     document.getElementById("questionDescription").value = "";
 
+    recordSolvemeSubmission("question");
     status.textContent = "Your question has been published successfully.";
 
     await loadQuestions();
@@ -1750,6 +1770,16 @@ async function submitAnswer() {
 
     const body = document.getElementById("answerText").value.trim();
     const status = document.getElementById("answerMessage");
+
+    const answerWait = solvemeCooldownRemaining("answer", 15);
+    if (answerWait > 0) {
+        status.textContent = "Please wait " + answerWait + " seconds before submitting another solution.";
+        return;
+    }
+    if (body.length > 5000) {
+        status.textContent = "Solutions must be 5000 characters or fewer.";
+        return;
+    }
 
     if (!body) {
         status.textContent = "Please write your solution first.";
@@ -1785,6 +1815,7 @@ async function submitAnswer() {
     }
 
     document.getElementById("answerText").value = "";
+    recordSolvemeSubmission("answer");
     status.textContent = "Your solution has been shared successfully.";
 
     await loadAnswers(selectedQuestion);
