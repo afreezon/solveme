@@ -1587,6 +1587,10 @@ async function loadAnswers(questionId) {
         return;
     }
 
+    const { data: voteRows, error: voteReadError } = await db.from("votes")
+        .select("answer_id,user_id")
+        .in("answer_id", data.map(a => a.id));
+
     const ids = [...new Set(data.map(a => a.user_id).filter(Boolean))];
     let profiles = [];
 
@@ -1612,6 +1616,12 @@ async function loadAnswers(questionId) {
             question?.user_id === currentUser.id;
         const isOwnAnswer = currentUser &&
             currentUser.id === a.user_id;
+        const answerVotes = voteReadError ? [] : (voteRows || []).filter(v => v.answer_id === a.id);
+        const voteCount = answerVotes.length;
+        const hasVoted = !!currentUser && answerVotes.some(v => v.user_id === currentUser.id);
+        const helpfulLabel = voteReadError
+            ? "👍 Helpful"
+            : `👍 Helpful (${voteCount})`;
 
         return `
             <article class="card">
@@ -1633,7 +1643,8 @@ async function loadAnswers(questionId) {
                 <div class="actions">
                     ${currentUser && !isOwnAnswer ? `
                         <button class="outline" type="button"
-                            onclick="vote('${safe(a.id)}')">👍 Helpful</button>
+                            aria-pressed="${hasVoted}"
+                            onclick="vote('${safe(a.id)}')">${hasVoted ? "✓ " : ""}${helpfulLabel}</button>
                     ` : ""}
 
                     ${isOwnAnswer ? '<span class="small">Your solution</span>' : ""}
@@ -1791,7 +1802,8 @@ async function vote(answerId) {
         return;
     }
 
-    alert("Thank you for supporting this solution!");
+    await loadAnswers(selectedQuestion);
+    alert("Your Helpful vote has been updated.");
 }
 
 
