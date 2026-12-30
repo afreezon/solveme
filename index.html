@@ -1783,7 +1783,7 @@ async function vote(answerId) {
     }
 
     const { error } = await db.rpc("vote_answer", {
-        answer_id: answerId
+        p_answer_id: answerId
     });
 
     if (error) {
