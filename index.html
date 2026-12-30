@@ -1760,7 +1760,7 @@ async function acceptAnswer(answerId, questionId) {
     }
 
     const { error } = await db.rpc("accept_answer", {
-        answer_id: answerId
+        p_answer_id: answerId
     });
 
     if (error) {
