@@ -845,14 +845,11 @@ function showNotifications() {
 async function createMemberNotification(recipientId, type, message, questionId = null, answerId = null) {
     if (!currentUser || !recipientId || recipientId === currentUser.id) return;
 
-    const { error } = await db.from("notifications").insert({
-        recipient_id: recipientId,
-        actor_id: currentUser.id,
-        type,
-        message,
-        question_id: questionId,
-        answer_id: answerId,
-        is_read: false
+    const { error } = await db.rpc("create_member_notification", {
+        p_recipient_id: recipientId,
+        p_type: type,
+        p_question_id: questionId,
+        p_answer_id: answerId
     });
 
     if (error) {
@@ -1793,24 +1790,25 @@ async function submitAnswer() {
         .eq("id", selectedQuestion)
         .maybeSingle();
 
-    const { error } = await db.from("answers").insert({
+    const { data: newAnswer, error } = await db.from("answers").insert({
         question_id: selectedQuestion,
         user_id: currentUser.id,
         body,
         is_accepted: false
-    });
+    }).select("id").single();
 
     if (error) {
         status.textContent = "Could not submit your solution: " + error.message;
         return;
     }
 
-    if (questionForNotification?.user_id) {
+    if (questionForNotification?.user_id && newAnswer?.id) {
         await createMemberNotification(
             questionForNotification.user_id,
             "answer",
             "Someone shared a solution on your question.",
-            selectedQuestion
+            selectedQuestion,
+            newAnswer.id
         );
     }
 
